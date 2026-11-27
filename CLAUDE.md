@@ -3,7 +3,7 @@
 Features, usage, build and release: see `README.md` (to be written as the app grows).
 This file holds only working rules, architecture, the reasons behind decisions, quirks, and the roadmap.
 
-**Status: nothing is built yet.** Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
+**Status: task 1 (skeleton) is done; everything else is not built.** Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
 
 ## 1. Project summary
 
@@ -43,6 +43,8 @@ This file holds only working rules, architecture, the reasons behind decisions, 
 | PDF | PDF.js (`pdfjs-dist`) with our own page viewer |
 | Tests | Vitest |
 | Lint / format | ESLint + Prettier (or Biome; ask me) |
+
+Pinned versions (task 1): `electron` 45.5.0, `electron-vite` 6.0.0, `vite` 7.3.8, `typescript` 6.0.3 (7.x is outside typescript-eslint's supported range), `react` 19.3.1, `vitest` 5.1.2. `electron-builder` and `pdfjs-dist` are not added yet.
 
 foliate-js is not a normal npm package: vendor it (git submodule or copied folder at `src/renderer/vendor/foliate-js`) and record the commit hash here when chosen.
 
@@ -185,7 +187,7 @@ _Proposed; adjust when the skeleton exists._
 Goal: "I'm comfortable giving this to a stranger". Do tasks top to bottom unless a dependency says otherwise. Tick the box when done and commit this file.
 
 ### Phase 1: Skeleton and one format
-- [ ] **1. Project skeleton.** `electron-vite` + TS + chosen UI framework, strict TS, secure defaults (context isolation, sandbox, CSP), shared IPC types, preload API, Vitest, ESLint/Prettier, `.gitignore` (including `*.epub`, `*.fb2`, `*.fb2.zip`, `*.pdf`). Open dialog and drag-and-drop pass a file to the renderer. **Ask me React vs Svelte first.**
+- [x] **1. Project skeleton.** `electron-vite` + TS + chosen UI framework, strict TS, secure defaults (context isolation, sandbox, CSP), shared IPC types, preload API, Vitest, ESLint/Prettier, `.gitignore` (including `*.epub`, `*.fb2`, `*.fb2.zip`, `*.pdf`). Open dialog and drag-and-drop pass a file to the renderer. **Ask me React vs Svelte first.**
 - [ ] **2. EPUB via foliate-js.** Vendor foliate-js, `FoliateBookView`, scrolled flow, TOC panel, `relocate` driving progress, position saved and restored. Record the commit used.
 - [ ] **3. Storage and book identity.** Settings file with schema version and migrations, per-book files, content-hash `bookId`, atomic writes, damaged-file handling, tests.
 - [ ] **4. Themes and text settings.** Built-in and custom themes, editor, `EBR1:` codes, typography (font, size, line height, margins) injected into the book.
