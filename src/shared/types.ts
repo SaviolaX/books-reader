@@ -39,3 +39,22 @@ export interface BookData {
 export interface Settings {
   version: 1;
 }
+
+/** A reading theme. Colors are normalized `#rrggbb`. */
+export interface Theme {
+  name: string;
+  bg: string;
+  fg: string;
+}
+
+/** Text settings applied to the book. `null` means "keep the book's own". */
+export interface Typography {
+  /** A single font family name (for example `Georgia`). */
+  fontFamily: string | null;
+  /** Percent of the browser default size. */
+  fontSize: number;
+  /** Unitless multiplier. */
+  lineHeight: number | null;
+  /** Maximum text column width in px (scrolled mode). */
+  textWidth: number;
+}
