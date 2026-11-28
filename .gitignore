@@ -1,0 +1,12 @@
+node_modules/
+out/
+dist/
+*.log
+.DS_Store
+
+# Books must never be committed
+*.epub
+*.fb2
+*.fb2.zip
+*.fbz
+*.pdf

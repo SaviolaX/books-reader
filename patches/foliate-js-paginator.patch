@@ -1,0 +1,51 @@
+--- a/paginator.js	2026-11-27 13:02:32.083353121 +0000
++++ b/paginator.js	2026-11-28 14:14:22.734533371 +0000
+@@ -440,6 +440,7 @@
+     #index = -1
+     #anchor = 0 // anchor view to a fraction (0-1), Range, or Element
+     #justAnchored = false
++    #anchoredStart = 0 // EBR PATCH 1
+     #locked = false // while true, prevent any further navigation
+     #styles
+     #styleMap = new WeakMap()
+@@ -559,8 +560,14 @@
+         this.#container.addEventListener('scroll', () => this.dispatchEvent(new Event('scroll')))
+         this.#container.addEventListener('scroll', debounce(() => {
+             if (this.scrolled) {
+-                if (this.#justAnchored) this.#justAnchored = false
+-                else this.#afterScroll('scroll')
++                // EBR PATCH 1: skip only the scroll event caused by anchoring itself, i.e. while we are
++                // still where anchoring left us. The flag alone is not enough: with no scroll event
++                // (offset unchanged) or a user scroll merged into the same debounce, it swallowed the
++                // user's scroll and left progress / saved position one gesture behind.
++                const stayedPut = this.start === this.#anchoredStart
++                const skip = this.#justAnchored && stayedPut
++                this.#justAnchored = false
++                if (!skip) this.#afterScroll('scroll')
+             }
+         }, 250))
+ 
+@@ -882,7 +889,10 @@
+     }
+     async #scrollToRect(rect, reason) {
+         if (this.scrolled) {
+-            const offset = this.#getRectMapper()(rect).left - this.#margin
++            // EBR PATCH 2: land strictly above the anchor line. scrollTop is rounded by the browser,
++            // and getVisibleRange() treats a line whose top is <= the scroll offset as not visible, so
++            // the saved position drifted forward by a line on every close / reopen.
++            const offset = Math.floor(this.#getRectMapper()(rect).left - this.#margin) - 1
+             return this.#scrollTo(offset, reason)
+         }
+         const offset = this.#getRectMapper()(rect).left
+@@ -955,7 +965,10 @@
+         // don't set new anchor if relocation was to scroll to anchor
+         if (reason !== 'selection' && reason !== 'navigation' && reason !== 'anchor')
+             this.#anchor = range
+-        else this.#justAnchored = true
++        else {
++            this.#justAnchored = true
++            this.#anchoredStart = this.start // EBR PATCH 1
++        }
+ 
+         const index = this.#index
+         const detail = { reason, range, index }

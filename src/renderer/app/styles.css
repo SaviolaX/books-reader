@@ -1,0 +1,145 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, 'Segoe UI', sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  box-sizing: border-box;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  border: 3px dashed transparent;
+}
+
+.app.dragging {
+  border-color: currentColor;
+}
+
+.error {
+  color: #c0392b;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+.reader {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+.reader-bar,
+.reader-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  border-color: color-mix(in srgb, currentColor 20%, transparent);
+  border-style: solid;
+  border-width: 0;
+}
+
+.reader-bar {
+  justify-content: flex-start;
+  border-bottom-width: 1px;
+}
+
+.reader-status {
+  border-top-width: 1px;
+}
+
+.reader-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reader-body {
+  display: grid;
+  grid-template-columns: 17rem 1fr;
+  min-height: 0;
+}
+
+.reader-toc {
+  overflow: auto;
+  padding: 0.5rem;
+  border-right: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  font-size: 0.9rem;
+}
+
+.reader-toc ul {
+  list-style: none;
+  margin: 0;
+  padding-left: 0.9rem;
+}
+
+.reader-toc nav > ul {
+  padding-left: 0;
+}
+
+.toc-row {
+  display: flex;
+  align-items: baseline;
+}
+
+.toc-toggle {
+  flex: none;
+  width: 1.2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.toc-link {
+  flex: 1;
+  padding: 0.15rem 0.3rem;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.toc-link:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.toc-link.current {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  font-weight: 600;
+}
+
+.toc-empty {
+  opacity: 0.6;
+}
+
+.reader-view {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.reader-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #c0392b;
+}
