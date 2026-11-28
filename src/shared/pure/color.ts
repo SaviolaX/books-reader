@@ -6,7 +6,7 @@ export function normalizeHexColor(value: unknown): string | null {
   const match = HEX.exec(value.trim());
   const digits = match?.[1];
   if (digits === undefined) return null;
-  const full = digits.length === 3 ? [...digits].map((c) => c + c).join('') : digits;
+  const full = digits.length === 3 ? digits.replace(/./g, (c) => c + c) : digits;
   return `#${full.toLowerCase()}`;
 }
 
