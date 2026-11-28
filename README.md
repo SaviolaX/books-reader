@@ -10,8 +10,9 @@ Windows desktop e-book reader (EPUB, FB2, PDF) built with Electron, TypeScript a
 - Open an EPUB with **Open book…** or by dropping the file onto the window.
 - Scrolled reading, contents panel (nested, follows your position, click to jump), progress and current
   section in the status bar.
-- The reading position is remembered per book. (Temporary storage; it moves to a proper per-book file
-  in a later step, so positions saved now may be lost then.)
+- The reading position is remembered per book and follows the file's content, so renaming or moving
+  the file keeps it. It is stored in one small file per book in the app's user-data folder.
+  (Positions saved by the earlier temporary storage are not carried over.)
 - Scrolling past the end or start of a section continues into the next or previous one.
 - Scripts inside books never run.
 

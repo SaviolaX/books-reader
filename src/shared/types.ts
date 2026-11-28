@@ -28,3 +28,14 @@ export interface TocItem {
   label: string;
   subitems: TocItem[];
 }
+
+/** Everything stored for one book (`userData/books/<bookId>.json`). Bookmarks and notes join later. */
+export interface BookData {
+  version: 1;
+  position: Location | null;
+}
+
+/** App settings (`userData/settings.json`). Themes and typography join in task 4. */
+export interface Settings {
+  version: 1;
+}

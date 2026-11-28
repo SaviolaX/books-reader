@@ -5,7 +5,7 @@ import type { OpenedBook, Result } from '@shared/types';
 import { readBookFile } from '../services/book-file';
 import { isTrustedSenderUrl, type TrustedRenderer } from './sender';
 
-function senderIsTrusted(event: IpcMainInvokeEvent, trusted: TrustedRenderer): boolean {
+export function senderIsTrusted(event: IpcMainInvokeEvent, trusted: TrustedRenderer): boolean {
   const url = event.senderFrame?.url;
   return url !== undefined && isTrustedSenderUrl(url, trusted);
 }

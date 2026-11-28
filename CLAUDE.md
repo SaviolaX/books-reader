@@ -14,35 +14,39 @@ This file holds only working rules, architecture, the reasons behind decisions, 
 ## 2. How to work with me (the user)
 
 **Environment**
+
 - I run everything in Git Bash on Windows and copy-paste your commands.
 
 **Output format**
+
 - New files: `cat > file << 'EOF'`.
 - Edits: Node patch scripts (`node - << 'EOF'`) that assert each pattern matches exactly once and write nothing if any pattern is missing.
 - After each change, give a `git commit` command (Conventional Commits: `feat:`, `fix:`, `chore:`).
 - Update `README.md` in the same step when a feature changes. Keep this file short; no feature lists the README already has.
 
 **Honesty and testing**
+
 - Ask when something is unclear. Don't guess my book's markup: ask for the HTML or the output of the relevant `console.log`.
 - Don't claim something works if you haven't tested it. Sandbox testing is allowed: Vitest unit tests and synthetic EPUB/FB2/PDF built in code. Electron may not run there (no display; maybe xvfb); Windows-only behavior can't be tested. Always say what was not tested.
 
 **Versions**
+
 - I don't edit the version by hand: `release.sh` does it; I only choose the number.
 - Pin exact versions of `electron`, `electron-builder`, `pdfjs-dist` once the stack works. State which version a snippet was written for.
 
 ## 3. Stack
 
-| Area | Choice |
-|---|---|
-| Shell | Electron (main + preload + renderer) |
-| Language | TypeScript everywhere, `strict: true` |
-| Build | `electron-vite` (Vite for main, preload, renderer) |
-| Packaging | `electron-builder` (portable zip first, NSIS installer later) |
-| UI | React or Svelte (§9); only draws menus, panels, dialogs |
-| EPUB / FB2 | foliate-js (`<foliate-view>`), web components, framework-agnostic |
-| PDF | PDF.js (`pdfjs-dist`) with our own page viewer |
-| Tests | Vitest |
-| Lint / format | ESLint + Prettier (or Biome; ask me) |
+| Area          | Choice                                                            |
+| ------------- | ----------------------------------------------------------------- |
+| Shell         | Electron (main + preload + renderer)                              |
+| Language      | TypeScript everywhere, `strict: true`                             |
+| Build         | `electron-vite` (Vite for main, preload, renderer)                |
+| Packaging     | `electron-builder` (portable zip first, NSIS installer later)     |
+| UI            | React or Svelte (§9); only draws menus, panels, dialogs           |
+| EPUB / FB2    | foliate-js (`<foliate-view>`), web components, framework-agnostic |
+| PDF           | PDF.js (`pdfjs-dist`) with our own page viewer                    |
+| Tests         | Vitest                                                            |
+| Lint / format | ESLint + Prettier (or Biome; ask me)                              |
 
 Pinned versions (task 1): `electron` 45.5.0, `electron-vite` 6.0.0, `vite` 7.3.8, `typescript` 6.0.3 (7.x is outside typescript-eslint's supported range), `react` 19.3.1, `vitest` 5.1.2. `electron-builder` and `pdfjs-dist` are not added yet.
 
@@ -86,6 +90,7 @@ tests/                  mirrors src/
 ```
 
 **Rules (enforce with ESLint `no-restricted-imports` once the skeleton exists):**
+
 1. `renderer` never imports from `main`, and never imports Node or Electron modules.
 2. `main` never imports from `renderer`.
 3. `shared` imports nothing from the other three and has no side effects.
@@ -153,7 +158,7 @@ export interface BookView {
 
 - **Settings** (colors, themes, typography, window layout, last book, update preference): one JSON file in `app.getPath('userData')`, atomic write (temp file + rename), `"version"` field and a migration step from day 1. `electron-store` is acceptable if migrations stay simple; otherwise a tiny own module.
 - **Per-book data** (position, bookmarks, notes; highlights later): `userData/books/<bookId>.json`, atomic writes, `"version": 1`. A damaged file is renamed `.json.bad` and the book starts empty. Blank note text deletes the note.
-- **Book identity: content hash** (SHA-256 of the file, or of the first N MB plus size for speed), NOT the path. Keep a `paths` list per book. Fixes the Python app's "moving a file loses everything". Fix the exact scheme in task 3, then never change it without a migration.
+- **Book identity: content hash** (SHA-256 of the file, or of the first N MB plus size for speed), NOT the path. Keep a `paths` list per book. Fixes the Python app's "moving a file loses everything". **Fixed in task 3: full SHA-256 of the file bytes, lowercase hex (64 characters), computed in the renderer.** Never change it without a migration. The `paths` list is not stored yet (the renderer never sees paths); it arrives with task 9.
 - **Notes** are keyed by contents entry id (unique ids from contents order; repeated keys get `~2`, `~3`; entries without a target can't hold a note). Includes Markdown export. Keep `flatten()` and its tests when porting.
 - **Recent books and covers:** recent list (max 24) in settings; covers as PNGs in `userData/covers/<bookId>.auto.png` and `.custom.png` (custom wins). Missing files are greyed out in the library and hidden in the File menu, but stay in the list (external drives).
 
@@ -170,15 +175,18 @@ export interface BookView {
 _Proposed; adjust when the skeleton exists._
 
 **TypeScript**
+
 - `strict: true`, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. No `any` (use `unknown` and narrow). `import type` for type-only imports.
 - Path aliases (`@shared/*`, `@renderer/*`, `@main/*`) defined once in `tsconfig` and the electron-vite config.
 - Model state with discriminated unions (e.g. `Location = { kind: 'cfi'; cfi: string } | { kind: 'pdf'; page: number; fraction: number }`).
 - Errors: services return typed results or throw typed errors; IPC converts them to a serializable `{ ok: false, code, message }`. The UI maps `code` to a human message; never show a stack trace.
 
 **Naming and files**
+
 - `PascalCase` for types, classes, React components; `camelCase` for values; `kebab-case` for non-component files. One main export per file; no barrel files that hide the dependency rules.
 
 **Quality gates**
+
 - ESLint + `tsc --noEmit` + Vitest must pass before commit and in CI before any build.
 - Pure logic gets unit tests; Electron-dependent code stays thin so it needs few.
 - Conventional Commits; one logical change per commit.
@@ -188,18 +196,21 @@ _Proposed; adjust when the skeleton exists._
 Goal: "I'm comfortable giving this to a stranger". Do tasks top to bottom unless a dependency says otherwise. Tick the box when done and commit this file.
 
 ### Phase 1: Skeleton and one format
+
 - [x] **1. Project skeleton.** `electron-vite` + TS + chosen UI framework, strict TS, secure defaults (context isolation, sandbox, CSP), shared IPC types, preload API, Vitest, ESLint/Prettier, `.gitignore` (including `*.epub`, `*.fb2`, `*.fb2.zip`, `*.pdf`). Open dialog and drag-and-drop pass a file to the renderer. **Ask me React vs Svelte first.**
 - [x] **2. EPUB via foliate-js.** Vendor foliate-js, `FoliateBookView`, scrolled flow, TOC panel, `relocate` driving progress, position saved and restored. Record the commit used.
-- [ ] **3. Storage and book identity.** Settings file with schema version and migrations, per-book files, content-hash `bookId`, atomic writes, damaged-file handling, tests.
+- [x] **3. Storage and book identity.** Settings file with schema version and migrations, per-book files, content-hash `bookId`, atomic writes, damaged-file handling, tests.
 - [ ] **4. Themes and text settings.** Built-in and custom themes, editor, `EBR1:` codes, typography (font, size, line height, margins) injected into the book.
 
 ### Phase 2: All three formats
+
 - [ ] **5. FB2.** `.fb2`, `.fb2.zip`, `.fbz` through foliate-js. Check contents, footnotes, images, cover, notes on real books; report failures.
 - [ ] **6. PDF.** `PdfBookView`: virtualized pages, zoom, recolor, outline, positions, text layer, search, cover. Worker, fonts, cMaps working in the packaged build.
 - [ ] **7. Reading features on the shared interface.** Back/Forward, bookmarks, notes (window, Markdown export, contents markers), search bar (Ctrl+F, wrap, match case), status-bar progress, link window, image viewer.
 - [ ] **8. Large-book performance.** Measure open time and memory on a big EPUB, an image-heavy book, a 1000-page PDF. Decide IPC bytes vs custom protocol. Keep task 7 working.
 
 ### Phase 3: Library and shell
+
 - [ ] **9. Library (start window).** Covers, custom covers, remove from list, missing files greyed out, "show at startup", reopen last book.
 - [ ] **10. Menus, shortcuts, window state.** Native menu, saved layout, drag-and-drop onto library and reader.
 - [ ] **11. Paging keys.** Space / Shift+Space / Page Down / Page Up.
@@ -207,16 +218,19 @@ Goal: "I'm comfortable giving this to a stranger". Do tasks top to bottom unless
 - [ ] **13. Search match counter** ("3 of 27") without laggy typing on big books.
 
 ### Phase 4: Trust and stability
+
 - [ ] **14. Error handling on open.** Corrupted EPUB, DRM-protected book, empty file, wrong extension, password-protected PDF, file moved or deleted since last time (startup reopen must not crash). Clear UI messages, never a stack trace.
 - [ ] **15. Tests and CI.** Vitest for pure logic (`parseVersion`, theme codes, `loadCustom` with bad data, registry incl. `.fb2.zip`, notes `flatten`/export, storage migrations, `Location` serialization). ESLint + type-check + tests in `release.yml` before the build. Optional Playwright smoke test with a synthetic book.
 - [ ] **16. Migration from the Python app (optional).** Import bookmarks and notes from its JSON/registry data. Ask me first.
 
 ### Phase 5: Distribution and release
+
 - [ ] **17. Installer and updates.** NSIS via `electron-builder`, `electron-updater` with "Update now". If too much for 1.0, state in README that the exe is unsigned and how to pass SmartScreen. File associations for `.epub`, `.fb2`, `.pdf`.
 - [ ] **18. Final documentation pass.** README features, usage, structure, limitations; trim this file.
 - [ ] **19. Release candidate.** Use the app on my real books (long, art books, nested contents, all three formats), fix issues, then `bash release.sh 1.0.0`.
 
 ### Not for 1.0
+
 - Paginated mode and two-page spreads
 - Highlights and annotations (foliate-js overlayer API)
 - TXT, MOBI/AZW3, CBZ (foliate-js already reads MOBI/AZW3 and CBZ; may be cheap)
@@ -227,20 +241,24 @@ Goal: "I'm comfortable giving this to a stranger". Do tasks top to bottom unless
 ## 7. Carried over from the Python app (don't re-discover)
 
 **Positions**
+
 - Restoring a position must tolerate a layout that is still settling: re-apply a few times (or wait for foliate-js's first `relocate`/`load`), and cancel if the user scrolls by hand. Don't save a position from a half-finished layout (the Python app once saved the END of the book after `setHtml`).
 - Don't restore scroll on a height-only resize (find bar, status bar); only a width change reflows text.
 - Save position debounced ~1 s after scrolling stops. Progress label ~120 ms.
 
 **UI**
+
 - Programmatic changes of the contents tree selection must not call the click handler.
 - Keep heading sizes consistent. The Python app had h4 (1.3x) larger than h3 (1.2x), probably a typo. Don't copy it; ask me which order I want.
 
 **Content**
+
 - "This link points to an image" was a heuristic in Python (an element with an id right under a short image block counts as the caption). Expect the same or a better rule for foliate-js; ask me for the HTML when a book breaks it.
 - SVG-wrapped images (often covers) broke in Qt. A browser engine shows them, but check that foliate-js resolves `<image xlink:href>` to the book resource.
 - Large image-heavy books were slow in one Qt document. foliate-js loads sections lazily, so it should be better; measure on my art book before claiming it.
 
 **Distribution**
+
 - The exe is unsigned: explain in the README how to get past Windows SmartScreen.
 
 ## 8. Known quirks
@@ -253,16 +271,20 @@ Found while testing task 2 in a real Electron window (xvfb, Linux). Add new prob
 - **Progress fraction** from `relocate` is taken at the top of the visible area, so the end of the book read 96%. The engine reports 1 when the renderer is at the end.
 - **Contents ids** are numbers foliate-js assigns in contents order; `relocate.tocItem` is the same object. When two entries share a target (Part II and its first chapter), the later one is the current one.
 - **Book scripts are blocked by the CSP** (inline `<script>` and `onclick` both verified). foliate-js still logs a warning about `allow-scripts` + `allow-same-origin` on its iframe; the CSP is what stops scripts, so this warning is expected.
-- **Temporary position storage** (`features/reader/position-store.ts`, localStorage by name + size) exists only until task 3. Delete it then.
+- **Storage (task 3, written but not yet tested in a real Electron window or on Windows):**
+  - Book identity is hashed in the renderer (`shared/pure/book-id.ts`). The file is read into memory twice at open (IPC or drop, then hashing); revisit in task 8.
+  - The position is saved over IPC from `beforeunload`; main waits for pending writes in `before-quit` (`services/json-store.ts`).
+  - `fs.rename` over an existing file can fail with EPERM/EBUSY/EACCES while an antivirus scanner or indexer holds it; atomic writes retry a few times.
+  - If loading book data fails, the reader falls back to empty data and a later save overwrites the file. Fine while only the position is stored; revisit when notes arrive.
 - **Open dialog** cannot filter `fb2.zip` on Windows; the filter allows `zip` and the main process rejects anything that is not a supported book.
 
 ## 9. Open decisions (ask me before doing these)
 
-| Decision | Default if I don't answer | When to ask |
-|---|---|---|
-| React vs Svelte | React + TypeScript | Start of task 1, short comparison (ecosystem vs size/simplicity) |
-| Package manager | npm | Task 1 (pnpm vs npm) |
-| Lint/format | ESLint + Prettier | Task 1 (vs Biome) |
-| UI state management | Zustand (React) / stores (Svelte) | Task 1 |
-| Book-identity hashing scheme | none, must ask | Task 3 |
-| Paginated mode | after 1.0 | Before 1.0 scope freeze |
+| Decision                     | Default if I don't answer         | When to ask                                                      |
+| ---------------------------- | --------------------------------- | ---------------------------------------------------------------- |
+| React vs Svelte              | React + TypeScript                | Start of task 1, short comparison (ecosystem vs size/simplicity) |
+| Package manager              | npm                               | Task 1 (pnpm vs npm)                                             |
+| Lint/format                  | ESLint + Prettier                 | Task 1 (vs Biome)                                                |
+| UI state management          | Zustand (React) / stores (Svelte) | Task 1                                                           |
+| Book-identity hashing scheme | none, must ask                    | Task 3                                                           |
+| Paginated mode               | after 1.0                         | Before 1.0 scope freeze                                          |

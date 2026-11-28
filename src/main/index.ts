@@ -1,6 +1,9 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
 import { registerBookHandlers } from './ipc/books';
+import { registerStorageHandlers } from './ipc/storage';
+import { whenWritesSettled } from './services/json-store';
+import { createStorage } from './services/storage';
 import { createMainWindow } from './windows/main-window';
 
 const devUrl = process.env['ELECTRON_RENDERER_URL'];
@@ -13,6 +16,7 @@ void app.whenReady().then(() => {
   });
 
   registerBookHandlers({ devUrl, indexPath });
+  registerStorageHandlers({ devUrl, indexPath }, createStorage(app.getPath('userData')));
   createMainWindow(devUrl, indexPath);
 
   app.on('activate', () => {
@@ -22,4 +26,15 @@ void app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   app.quit();
+});
+
+// The reading position is saved while the window closes; let pending writes reach the disk first.
+let writesFlushed = false;
+app.on('before-quit', (event) => {
+  if (writesFlushed) return;
+  event.preventDefault();
+  writesFlushed = true;
+  void whenWritesSettled().finally(() => {
+    app.quit();
+  });
 });

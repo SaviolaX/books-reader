@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { computeBookId } from '@shared/pure/book-id';
 import { findTocItem } from '@shared/pure/toc';
-import type { Location, TocItem } from '@shared/types';
+import type { BookData, Location, TocItem } from '@shared/types';
 import { EngineError, createBookView } from '@renderer/engine/registry';
 import type { BookInfo, BookView } from '@renderer/engine/BookView';
 import { TocPanel } from '../contents/TocPanel';
-import { loadPosition, savePosition } from './position-store';
+import { loadBookData, saveBookData } from './book-storage';
 
 const SAVE_DELAY_MS = 1000;
 
@@ -42,15 +43,27 @@ export function Reader({ file, onClose }: Props) {
       // Positions are only saved once the book is displayed, so a half-finished layout never
       // overwrites the stored position.
       saving: boolean;
-    } = { cancelled: false, view: null, timer: undefined, pending: null, saving: false };
+      // Identity and stored data of this book; set once the file has been hashed and loaded.
+      book: { id: string; data: BookData } | null;
+    } = {
+      cancelled: false,
+      view: null,
+      timer: undefined,
+      pending: null,
+      saving: false,
+      book: null,
+    };
 
     // A function call, so TypeScript does not assume the flag is unchanged across `await`.
     const isCancelled = (): boolean => session.cancelled;
 
     const flush = (): void => {
       clearTimeout(session.timer);
-      if (session.pending) savePosition(file, session.pending);
+      const { book, pending } = session;
       session.pending = null;
+      if (!book || !pending) return;
+      book.data = { ...book.data, position: pending };
+      void saveBookData(book.id, book.data);
     };
 
     void (async () => {
@@ -62,6 +75,10 @@ export function Reader({ file, onClose }: Props) {
         }
         session.view = view;
         viewRef.current = view;
+        const id = await computeBookId(await file.arrayBuffer());
+        const data = await loadBookData(id);
+        if (isCancelled()) return;
+        session.book = { id, data };
         view.on('relocate', (e) => {
           setFraction(e.fraction);
           setCurrentId(e.tocItemId);
@@ -70,7 +87,7 @@ export function Reader({ file, onClose }: Props) {
           clearTimeout(session.timer);
           session.timer = setTimeout(flush, SAVE_DELAY_MS);
         });
-        const info = await view.open(file, loadPosition(file));
+        const info = await view.open(file, data.position);
         if (isCancelled()) return;
         setToc(view.toc());
         session.saving = true;
