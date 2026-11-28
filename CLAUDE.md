@@ -46,7 +46,7 @@ This file holds only working rules, architecture, the reasons behind decisions, 
 
 Pinned versions (task 1): `electron` 45.5.0, `electron-vite` 6.0.0, `vite` 7.3.8, `typescript` 6.0.3 (7.x is outside typescript-eslint's supported range), `react` 19.3.1, `vitest` 5.1.2. `electron-builder` and `pdfjs-dist` are not added yet.
 
-foliate-js is not a normal npm package: vendor it (git submodule or copied folder at `src/renderer/vendor/foliate-js`) and record the commit hash here when chosen.
+foliate-js is not a normal npm package. It is vendored as a copied folder at `src/renderer/vendor/foliate-js`, commit `78914aef4466eb960965702401634c2cb348e9b1` (2026-05-01), with two local patches in `patches/` (see `VENDOR.md` there). `pdf.js` and its 13 MB `vendor/pdfjs` are left out and the import is stubbed in `electron.vite.config.ts`. Test-only dependency: `fflate` 0.8.2 (builds the synthetic EPUB).
 
 ## 4. Architecture
 
@@ -110,8 +110,9 @@ One interface, two implementations. The rest of the app (progress bar, bookmarks
 ```ts
 // src/renderer/engine/BookView.ts  (sketch, not final)
 export interface BookView {
-  open(file: File): Promise<void>;
+  open(file: File, start?: Location | null): Promise<BookInfo>;
   goTo(location: Location): Promise<void>;
+  goToTocItem(id: string): Promise<void>;
   getLocation(): Location;
   next(): void;
   prev(): void;
@@ -126,7 +127,7 @@ export interface BookView {
 
 - `FoliateBookView`: EPUB, FB2. `PdfBookView`: PDF.
 - Format by file extension plus a magic-byte check (zip vs PDF), via a small registry: `.epub`, `.fb2`, `.fb2.zip`, `.fbz`, `.pdf`. foliate-js opens FB2 itself; check `.fb2.zip` handling and say what is not covered.
-- Layout: default **scrolled** (continuous), like the Python app; paginated later.
+- Layout: default **scrolled**; paginated later. foliate-js scrolls continuously only within a section; crossing sections is handled by the engine (see §8).
 - **Locations** are CFI strings (EPUB/FB2) and `{ page, fraction }` (PDF), wrapped in one serializable `Location` type. Bookmarks, Back/Forward, reading position and notes use `Location`, never character offsets (the Python app's offsets broke when the loader changed).
 - Progress: `fraction` from foliate-js `relocate` (EPUB/FB2); `(page + fractionOnPage) / pageCount` (PDF). Current section comes from the TOC item in the same event.
 - **Back/Forward:** history stack of `Location`, main view only. Call `rememberPosition()` right BEFORE a jump (contents click, internal link, bookmark, first search hit). A jump landing on the same spot is undone. One search session adds one Back entry.
@@ -244,7 +245,16 @@ Goal: "I'm comfortable giving this to a stranger". Do tasks top to bottom unless
 
 ## 8. Known quirks
 
-Nothing recorded yet. Add each real problem here with its cause and the fix in use.
+Found while testing task 2 in a real Electron window (xvfb, Linux). Add new problems here with cause and fix.
+
+- **foliate-js scrolled mode is continuous only inside one section.** `next()`/`prev()` cross sections, the wheel does not. The engine turns a sustained wheel push against a section edge into next/prev (`shared/pure/section-scroll.ts`). Use the renderer's `atStart`/`atEnd` (whole-book ends) before calling `next()`/`prev()`: past the last section it throws.
+- **First scroll after opening was not reported** (stale progress and saved position). Cause: `#justAnchored` in `paginator.js` is a flag, swallowed the next real scroll when anchoring caused no scroll event or when the scroll merged into the same debounce. Fix: local patch 1 (`patches/foliate-js-paginator.patch`).
+- **Position drifted about one line per close and reopen.** Cause: `scrollTop` is rounded, and the visible-range check treats a line at or above the offset as not visible. Fix: local patch 2 (same file). After it the first restore snaps once to a line boundary, then stays stable (8 reopens measured). Restoring through `view.init({ lastLocation })` was enough; no re-apply loop was needed for EPUB in scrolled mode.
+- **Progress fraction** from `relocate` is taken at the top of the visible area, so the end of the book read 96%. The engine reports 1 when the renderer is at the end.
+- **Contents ids** are numbers foliate-js assigns in contents order; `relocate.tocItem` is the same object. When two entries share a target (Part II and its first chapter), the later one is the current one.
+- **Book scripts are blocked by the CSP** (inline `<script>` and `onclick` both verified). foliate-js still logs a warning about `allow-scripts` + `allow-same-origin` on its iframe; the CSP is what stops scripts, so this warning is expected.
+- **Temporary position storage** (`features/reader/position-store.ts`, localStorage by name + size) exists only until task 3. Delete it then.
+- **Open dialog** cannot filter `fb2.zip` on Windows; the filter allows `zip` and the main process rejects anything that is not a supported book.
 
 ## 9. Open decisions (ask me before doing these)
 
