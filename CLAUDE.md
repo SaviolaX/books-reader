@@ -3,7 +3,7 @@
 Features, usage, build and release: see `README.md` (to be written as the app grows).
 This file holds only working rules, architecture, the reasons behind decisions, quirks, and the roadmap.
 
-**Status: task 1 (skeleton) is done; everything else is not built.** Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
+**Status: tasks 1 (skeleton) and 2 (EPUB via foliate-js) are done; everything else is not built.** Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
 
 ## 1. Project summary
 
@@ -189,7 +189,7 @@ Goal: "I'm comfortable giving this to a stranger". Do tasks top to bottom unless
 
 ### Phase 1: Skeleton and one format
 - [x] **1. Project skeleton.** `electron-vite` + TS + chosen UI framework, strict TS, secure defaults (context isolation, sandbox, CSP), shared IPC types, preload API, Vitest, ESLint/Prettier, `.gitignore` (including `*.epub`, `*.fb2`, `*.fb2.zip`, `*.pdf`). Open dialog and drag-and-drop pass a file to the renderer. **Ask me React vs Svelte first.**
-- [ ] **2. EPUB via foliate-js.** Vendor foliate-js, `FoliateBookView`, scrolled flow, TOC panel, `relocate` driving progress, position saved and restored. Record the commit used.
+- [x] **2. EPUB via foliate-js.** Vendor foliate-js, `FoliateBookView`, scrolled flow, TOC panel, `relocate` driving progress, position saved and restored. Record the commit used.
 - [ ] **3. Storage and book identity.** Settings file with schema version and migrations, per-book files, content-hash `bookId`, atomic writes, damaged-file handling, tests.
 - [ ] **4. Themes and text settings.** Built-in and custom themes, editor, `EBR1:` codes, typography (font, size, line height, margins) injected into the book.
 
