@@ -143,3 +143,108 @@ body,
   justify-content: center;
   color: #c0392b;
 }
+
+/* Task 4: themed reader chrome and the appearance panel */
+.reader {
+  position: relative;
+  background: var(--ebr-bg, Canvas);
+  color: var(--ebr-fg, CanvasText);
+}
+
+.reader button,
+.reader input:not([type='range'], [type='color'], [type='checkbox']),
+.reader select {
+  color: inherit;
+  font: inherit;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 4px;
+  padding: 0.15rem 0.5rem;
+}
+
+.reader-settings-toggle {
+  margin-left: auto;
+}
+
+.appearance-panel {
+  position: absolute;
+  top: 2.4rem;
+  right: 0.5rem;
+  z-index: 10;
+  box-sizing: border-box;
+  width: 23rem;
+  max-height: calc(100% - 3.5rem);
+  overflow: auto;
+  padding: 0.75rem;
+  font-size: 0.85rem;
+  background: var(--ebr-bg, Canvas);
+  color: var(--ebr-fg, CanvasText);
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+}
+
+.appearance-panel h3 {
+  margin: 0.9rem 0 0.4rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.appearance-head,
+.appearance-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.4rem;
+}
+
+.appearance-head {
+  justify-content: space-between;
+}
+
+.appearance-inline input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+
+.theme-item {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.theme-swatch {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.theme-swatch.selected {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+.appearance-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 0.5rem;
+}
+
+.appearance-check {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+
+.appearance-message {
+  margin: 0.6rem 0 0;
+}

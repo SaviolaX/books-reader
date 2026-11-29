@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { resolveAppearance } from '@shared/pure/appearance';
 import { computeBookId } from '@shared/pure/book-id';
 import { findTocItem } from '@shared/pure/toc';
-import type { BookData, Location, TocItem } from '@shared/types';
+import type { BookData, Location, Settings, TocItem } from '@shared/types';
 import { EngineError, createBookView } from '@renderer/engine/registry';
 import type { BookInfo, BookView } from '@renderer/engine/BookView';
+import { AppearancePanel } from '../appearance/AppearancePanel';
 import { TocPanel } from '../contents/TocPanel';
 import { loadBookData, saveBookData } from './book-storage';
-import { loadSettings } from './settings-storage';
+import { loadSettings, saveSettings } from './settings-storage';
 
 const SAVE_DELAY_MS = 1000;
 
@@ -31,6 +32,8 @@ export function Reader({ file, onClose }: Props) {
   const [toc, setToc] = useState<TocItem[]>([]);
   const [fraction, setFraction] = useState(0);
   const [currentId, setCurrentId] = useState<string | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -80,6 +83,7 @@ export function Reader({ file, onClose }: Props) {
         const settings = await loadSettings();
         if (isCancelled()) return;
         view.applyAppearance(resolveAppearance(settings));
+        setSettings(settings);
         const id = await computeBookId(await file.arrayBuffer());
         const data = await loadBookData(id);
         if (isCancelled()) return;
@@ -112,10 +116,21 @@ export function Reader({ file, onClose }: Props) {
     };
   }, [file]);
 
+  // Live preview: restyle the open book at once, then store the settings.
+  const changeSettings = (next: Settings): void => {
+    setSettings(next);
+    viewRef.current?.applyAppearance(resolveAppearance(next));
+    void saveSettings(next);
+  };
+
+  const theme = settings === null ? null : resolveAppearance(settings).theme;
+  const chromeStyle =
+    theme === null ? undefined : ({ '--ebr-bg': theme.bg, '--ebr-fg': theme.fg } as CSSProperties);
+
   const section = currentId === null ? null : (findTocItem(toc, currentId)?.label.trim() ?? null);
 
   return (
-    <div className="reader">
+    <div className="reader" style={chromeStyle}>
       <header className="reader-bar">
         <button type="button" onClick={onClose}>
           ← Library
@@ -123,7 +138,28 @@ export function Reader({ file, onClose }: Props) {
         <span className="reader-title">
           {status.kind === 'ready' ? status.info.title : file.name}
         </span>
+        <button
+          type="button"
+          className="reader-settings-toggle"
+          aria-expanded={panelOpen}
+          disabled={settings === null}
+          onClick={() => {
+            setPanelOpen((open) => !open);
+          }}
+        >
+          Aa
+        </button>
       </header>
+
+      {panelOpen && settings !== null && (
+        <AppearancePanel
+          settings={settings}
+          onChange={changeSettings}
+          onClose={() => {
+            setPanelOpen(false);
+          }}
+        />
+      )}
 
       {status.kind === 'error' ? (
         <div className="reader-error" role="alert">
