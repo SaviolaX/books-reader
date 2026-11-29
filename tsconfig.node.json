@@ -28,6 +28,8 @@
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*",
-    "tests/**/*"
+    "tests/helpers/**/*",
+    "tests/main/**/*",
+    "tests/shared/**/*"
   ]
 }

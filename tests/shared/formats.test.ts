@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { getSupportedExtension, isSupportedFileName } from '@shared/pure/formats';
+import {
+  canonicalizeSupportedExtension,
+  getSupportedExtension,
+  isSupportedFileName,
+} from '@shared/pure/formats';
 
 describe('getSupportedExtension', () => {
   it.each([
@@ -22,4 +26,16 @@ describe('getSupportedExtension', () => {
       expect(isSupportedFileName(name)).toBe(false);
     },
   );
+});
+
+describe('canonicalizeSupportedExtension', () => {
+  it.each([
+    ['Novel.FB2', 'Novel.fb2'],
+    ['Novel.FB2.ZIP', 'Novel.fb2.zip'],
+    ['Novel.FBZ', 'Novel.fbz'],
+    ['Novel.EPUB', 'Novel.epub'],
+    ['notes.TXT', 'notes.TXT'],
+  ])('normalizes %s to %s', (name, expected) => {
+    expect(canonicalizeSupportedExtension(name)).toBe(expected);
+  });
 });

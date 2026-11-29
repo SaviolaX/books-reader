@@ -1,5 +1,6 @@
 import '@renderer/vendor/foliate-js/view.js';
 import { buildBookCss } from '@shared/pure/book-css';
+import { canonicalizeSupportedExtension } from '@shared/pure/formats';
 import { createEdgeGate, type EdgeState } from '@shared/pure/section-scroll';
 import type { Appearance, Location, TocItem } from '@shared/types';
 import type { BookInfo, BookView, BookViewEvents, RelocateEvent } from '../BookView';
@@ -103,7 +104,12 @@ export class FoliateBookView implements BookView {
     });
     this.watchEdgeWheel(view);
 
-    await view.open(file);
+    const name = canonicalizeSupportedExtension(file.name);
+    const foliateFile =
+      name === file.name
+        ? file
+        : new File([file], name, { type: file.type, lastModified: file.lastModified });
+    await view.open(foliateFile);
     if (this.destroyed) throw new Error('Book view was destroyed while opening');
 
     // Set before the first layout so the book never flashes in paginated mode.

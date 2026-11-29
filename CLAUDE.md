@@ -3,7 +3,7 @@
 Features, usage, build and release: see `README.md` (to be written as the app grows).
 This file holds only working rules, architecture, the reasons behind decisions, quirks, and the roadmap.
 
-**Status: tasks 1 (skeleton) and 2 (EPUB via foliate-js) are done; everything else is not built.** Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
+**Status: tasks 1–4 are done; task 5 (FB2) is in progress.** Task 5 still needs real-book validation. Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
 
 ## 1. Project summary
 
@@ -200,7 +200,7 @@ Goal: "I'm comfortable giving this to a stranger". Do tasks top to bottom unless
 - [x] **1. Project skeleton.** `electron-vite` + TS + chosen UI framework, strict TS, secure defaults (context isolation, sandbox, CSP), shared IPC types, preload API, Vitest, ESLint/Prettier, `.gitignore` (including `*.epub`, `*.fb2`, `*.fb2.zip`, `*.pdf`). Open dialog and drag-and-drop pass a file to the renderer. **Ask me React vs Svelte first.**
 - [x] **2. EPUB via foliate-js.** Vendor foliate-js, `FoliateBookView`, scrolled flow, TOC panel, `relocate` driving progress, position saved and restored. Record the commit used.
 - [x] **3. Storage and book identity.** Settings file with schema version and migrations, per-book files, content-hash `bookId`, atomic writes, damaged-file handling, tests.
-- [ ] **4. Themes and text settings.** Built-in and custom themes, editor, `EBR1:` codes, typography (font, size, line height, margins) injected into the book.
+- [x] **4. Themes and text settings.** Built-in and custom themes, editor, `EBR1:` codes, typography (font, size, line height, margins) injected into the book.
 
 ### Phase 2: All three formats
 
@@ -228,6 +228,8 @@ Goal: "I'm comfortable giving this to a stranger". Do tasks top to bottom unless
 - [ ] **17. Installer and updates.** NSIS via `electron-builder`, `electron-updater` with "Update now". If too much for 1.0, state in README that the exe is unsigned and how to pass SmartScreen. File associations for `.epub`, `.fb2`, `.pdf`.
 - [ ] **18. Final documentation pass.** README features, usage, structure, limitations; trim this file.
 - [ ] **19. Release candidate.** Use the app on my real books (long, art books, nested contents, all three formats), fix issues, then `bash release.sh 1.0.0`.
+
+Task 5 implementation is underway: the three FB2 extensions are routed to foliate-js with container checks. It is not complete until checked against real books; notes validation must wait for task 7 because notes are not implemented yet.
 
 ### Not for 1.0
 

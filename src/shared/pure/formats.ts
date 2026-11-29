@@ -15,6 +15,12 @@ export function getSupportedExtension(fileName: string): SupportedExtension | nu
   return null;
 }
 
+/** foliate-js dispatches formats by case-sensitive suffix, so normalize only the extension. */
+export function canonicalizeSupportedExtension(fileName: string): string {
+  const ext = getSupportedExtension(fileName);
+  return ext === null ? fileName : fileName.slice(0, -ext.length) + ext;
+}
+
 export function isSupportedFileName(fileName: string): boolean {
   return getSupportedExtension(fileName) !== null;
 }
