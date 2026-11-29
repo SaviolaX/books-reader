@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'electron-vite';
 import type { Plugin } from 'vite';
+import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { aliases } from './build/aliases';
 
 /**
@@ -40,6 +41,20 @@ function stubFoliatePdf(): Plugin {
   };
 }
 
+/**
+ * pdf.js loads CMaps, standard fonts, wasm and ICC profiles at run time. They are copied as plain
+ * files to `pdfjs/<dir>/` (served by the dev server, written into the build).
+ */
+function pdfjsAssets() {
+  return viteStaticCopy({
+    targets: ['cmaps', 'standard_fonts', 'wasm', 'iccs'].map((dir) => ({
+      // Globs need forward slashes, also on Windows.
+      src: resolve(process.cwd(), 'node_modules/pdfjs-dist', dir, '*').replaceAll('\\', '/'),
+      dest: `pdfjs/${dir}`,
+    })),
+  });
+}
+
 export default defineConfig({
   main: {
     resolve: { alias: aliases },
@@ -50,6 +65,6 @@ export default defineConfig({
   renderer: {
     root: resolve(process.cwd(), 'src/renderer'),
     resolve: { alias: aliases },
-    plugins: [react(), devCsp(), stubFoliatePdf()],
+    plugins: [react(), devCsp(), stubFoliatePdf(), pdfjsAssets()],
   },
 });

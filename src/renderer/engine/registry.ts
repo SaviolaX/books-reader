@@ -1,4 +1,4 @@
-import { hasZipMagic } from '@shared/pure/book-magic';
+import { hasPdfMagic, hasZipMagic } from '@shared/pure/book-magic';
 import { getSupportedExtension } from '@shared/pure/formats';
 import type { BookView } from './BookView';
 import { FoliateBookView } from './foliate/FoliateBookView';
@@ -20,11 +20,19 @@ export async function createBookView(file: File, container: HTMLElement): Promis
   const ext = getSupportedExtension(file.name);
   if (ext === null) throw new EngineError('UNSUPPORTED', `Unsupported file type: ${file.name}`);
 
-  if (ext === '.pdf') {
-    throw new EngineError('NOT_YET_SUPPORTED', `${ext} files are not supported yet.`);
-  }
+  const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
 
-  const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  if (ext === '.pdf') {
+    if (!hasPdfMagic(head)) {
+      throw new EngineError(
+        'FORMAT_MISMATCH',
+        `${file.name} does not match its ${ext} extension (expected a PDF file).`,
+      );
+    }
+    // Loaded on demand so pdf.js is not parsed when an EPUB is opened.
+    const { PdfBookView } = await import('./pdf/PdfBookView');
+    return new PdfBookView(container);
+  }
   const isZip = hasZipMagic(head);
   const expectsZip = ext !== '.fb2';
   if (isZip !== expectsZip) {

@@ -3,7 +3,7 @@
 Features, usage, build and release: see `README.md` (to be written as the app grows).
 This file holds only working rules, architecture, the reasons behind decisions, quirks, and the roadmap.
 
-**Status: tasks 1–5 are done.** FB2 was smoke-tested with a real book: it opens and contents-tree navigation works. Follow-up checks for footnotes, images, and covers are still advisable; notes validation waits for task 7. Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
+**Status: tasks 1–5 are done; task 6 (PDF) is in progress, step 6a is written but not yet checked in a real window.** FB2 was smoke-tested with a real book: it opens and contents-tree navigation works. Follow-up checks for footnotes, images, and covers are still advisable; notes validation waits for task 7. Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
 
 ## 1. Project summary
 
@@ -48,7 +48,7 @@ This file holds only working rules, architecture, the reasons behind decisions, 
 | Tests         | Vitest                                                            |
 | Lint / format | ESLint + Prettier (or Biome; ask me)                              |
 
-Pinned versions (task 1): `electron` 45.5.0, `electron-vite` 6.0.0, `vite` 7.3.8, `typescript` 6.0.3 (7.x is outside typescript-eslint's supported range), `react` 19.3.1, `vitest` 5.1.2. `electron-builder` and `pdfjs-dist` are not added yet.
+Pinned versions (task 1): `electron` 45.5.0, `electron-vite` 6.0.0, `vite` 7.3.8, `typescript` 6.0.3 (7.x is outside typescript-eslint's supported range), `react` 19.3.1, `vitest` 5.1.2. `pdfjs-dist` 6.5.438 and `vite-plugin-static-copy` 4.1.1 (task 6). `electron-builder` is not added yet.
 
 foliate-js is not a normal npm package. It is vendored as a copied folder at `src/renderer/vendor/foliate-js`, commit `78914aef4466eb960965702401634c2cb348e9b1` (2026-05-01), with two local patches in `patches/` (see `VENDOR.md` there). `pdf.js` and its 13 MB `vendor/pdfjs` are left out and the import is stubbed in `electron.vite.config.ts`. Test-only dependency: `fflate` 0.8.2 (builds the synthetic EPUB).
 

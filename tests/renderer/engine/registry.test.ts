@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { FoliateBookView } from '@renderer/engine/foliate/FoliateBookView';
+import { PdfBookView } from '@renderer/engine/pdf/PdfBookView';
 import { createBookView } from '@renderer/engine/registry';
 
 vi.mock('@renderer/engine/foliate/FoliateBookView', () => ({
@@ -8,6 +9,13 @@ vi.mock('@renderer/engine/foliate/FoliateBookView', () => ({
   },
 }));
 
+vi.mock('@renderer/engine/pdf/PdfBookView', () => ({
+  PdfBookView: class PdfBookView {
+    constructor(readonly container: HTMLElement) {}
+  },
+}));
+
+const pdf = new TextEncoder().encode('%PDF-1.7');
 const zip = new Uint8Array([0x50, 0x4b, 0x03, 0x04]);
 const fb2Xml = new TextEncoder().encode('<?xml version="1.0"?><FictionBook/>');
 const container = new EventTarget() as HTMLElement;
@@ -37,9 +45,18 @@ describe('createBookView', () => {
     });
   });
 
-  it('keeps PDF explicitly unsupported for now', async () => {
-    await expect(
-      createBookView(new File(['%PDF-1.7'], 'book.pdf'), container),
-    ).rejects.toMatchObject({ code: 'NOT_YET_SUPPORTED' });
+  it('routes a PDF to the pdf.js view', async () => {
+    const view = await createBookView(new File([pdf], 'book.pdf'), container);
+    expect(view).toBeInstanceOf(PdfBookView);
+  });
+
+  it.each([
+    ['book.pdf', zip],
+    ['book.pdf', fb2Xml],
+    ['book.epub', pdf],
+  ])('rejects a signature mismatch for %s', async (name, bytes) => {
+    await expect(createBookView(new File([bytes], name), container)).rejects.toMatchObject({
+      code: 'FORMAT_MISMATCH',
+    });
   });
 });
