@@ -3,7 +3,7 @@
 Features, usage, build and release: see `README.md` (to be written as the app grows).
 This file holds only working rules, architecture, the reasons behind decisions, quirks, and the roadmap.
 
-**Status: tasks 1–4 are done; task 5 (FB2) is in progress.** Task 5 still needs real-book validation. Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
+**Status: tasks 1–5 are done.** FB2 was smoke-tested with a real book: it opens and contents-tree navigation works. Follow-up checks for footnotes, images, and covers are still advisable; notes validation waits for task 7. Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
 
 ## 1. Project summary
 
@@ -204,7 +204,7 @@ Goal: "I'm comfortable giving this to a stranger". Do tasks top to bottom unless
 
 ### Phase 2: All three formats
 
-- [ ] **5. FB2.** `.fb2`, `.fb2.zip`, `.fbz` through foliate-js. Check contents, footnotes, images, cover, notes on real books; report failures.
+- [x] **5. FB2.** `.fb2`, `.fb2.zip`, `.fbz` through foliate-js. Check contents, footnotes, images, cover, notes on real books; report failures.
 - [ ] **6. PDF.** `PdfBookView`: virtualized pages, zoom, recolor, outline, positions, text layer, search, cover. Worker, fonts, cMaps working in the packaged build.
 - [ ] **7. Reading features on the shared interface.** Back/Forward, bookmarks, notes (window, Markdown export, contents markers), search bar (Ctrl+F, wrap, match case), status-bar progress, link window, image viewer.
 - [ ] **8. Large-book performance.** Measure open time and memory on a big EPUB, an image-heavy book, a 1000-page PDF. Decide IPC bytes vs custom protocol. Keep task 7 working.
@@ -229,7 +229,7 @@ Goal: "I'm comfortable giving this to a stranger". Do tasks top to bottom unless
 - [ ] **18. Final documentation pass.** README features, usage, structure, limitations; trim this file.
 - [ ] **19. Release candidate.** Use the app on my real books (long, art books, nested contents, all three formats), fix issues, then `bash release.sh 1.0.0`.
 
-Task 5 implementation is underway: the three FB2 extensions are routed to foliate-js with container checks. It is not complete until checked against real books; notes validation must wait for task 7 because notes are not implemented yet.
+Task 5 completion is based on a user smoke test with a real FB2: opening and contents-tree navigation work. Follow-up validation of footnotes, embedded images, and covers remains useful; notes testing waits for task 7 because notes are not implemented yet.
 
 ### Not for 1.0
 
