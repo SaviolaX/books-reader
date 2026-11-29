@@ -10,13 +10,7 @@ import {
 } from '@shared/pure/settings-edit';
 import { encodeThemeCode } from '@shared/pure/theme-code';
 import { BUILT_IN_THEMES, MAX_THEME_NAME_LENGTH, themeGroup } from '@shared/pure/themes';
-import {
-  FONT_SIZE_RANGE,
-  LINE_HEIGHT_RANGE,
-  TEXT_WIDTH_RANGE,
-  defaultTypography,
-  parseTypography,
-} from '@shared/pure/typography';
+import { FONT_SIZE_RANGE, defaultTypography } from '@shared/pure/typography';
 import type { OverrideMode, Settings, Theme, Typography } from '@shared/types';
 
 const COMMON_FONTS = [
@@ -29,6 +23,21 @@ const COMMON_FONTS = [
   'Verdana',
   'Calibri',
   'Consolas',
+];
+
+const LINE_HEIGHTS: readonly { label: string; value: number | null }[] = [
+  { label: "Book's", value: null },
+  { label: 'Tight', value: 1.3 },
+  { label: 'Normal', value: 1.5 },
+  { label: 'Loose', value: 1.8 },
+  { label: 'Airy', value: 2.2 },
+];
+
+const TEXT_WIDTHS: readonly { label: string; value: number }[] = [
+  { label: 'Narrow', value: 520 },
+  { label: 'Medium', value: 720 },
+  { label: 'Wide', value: 960 },
+  { label: 'Full', value: 1600 },
 ];
 
 const MESSAGES: Record<EditFailure, string> = {
@@ -61,13 +70,15 @@ function Swatch({ theme, selected, onSelect, onDelete }: SwatchProps) {
         aria-pressed={selected}
         onClick={onSelect}
       >
-        Aa {theme.name}
+        <span className="theme-swatch-sample">Aa{selected ? ' ✓' : ''}</span>
+        <span className="theme-swatch-name">{theme.name}</span>
       </button>
       {onDelete && (
         <button
           type="button"
           className="theme-delete"
           aria-label={`Delete ${theme.name}`}
+          title="Delete theme"
           onClick={onDelete}
         >
           ×
@@ -77,45 +88,37 @@ function Swatch({ theme, selected, onSelect, onDelete }: SwatchProps) {
   );
 }
 
-interface SliderProps {
+interface SegmentedProps<T extends number | null> {
   label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  suffix?: string;
-  disabled?: boolean;
-  onChange: (value: number) => void;
+  options: readonly { label: string; value: T }[];
+  value: T;
+  onChange: (value: T) => void;
 }
 
-function Slider({
+function Segmented<T extends number | null>({
   label,
+  options,
   value,
-  min,
-  max,
-  step,
-  suffix = '',
-  disabled = false,
   onChange,
-}: SliderProps) {
+}: SegmentedProps<T>) {
   return (
-    <label className="appearance-row">
-      <span>
-        {label}: {String(value)}
-        {suffix}
-      </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => {
-          onChange(Number(e.target.value));
-        }}
-      />
-    </label>
+    <div className="appearance-field">
+      <span>{label}</span>
+      <div className="segmented" role="group" aria-label={label}>
+        {options.map((option) => (
+          <button
+            key={option.label}
+            type="button"
+            aria-pressed={option.value === value}
+            onClick={() => {
+              onChange(option.value);
+            }}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -124,11 +127,13 @@ export function AppearancePanel({ settings, onChange, onClose }: Props) {
   const [draft, setDraft] = useState<Theme>({ name: '', bg: current.bg, fg: current.fg });
   const [importText, setImportText] = useState('');
   const [message, setMessage] = useState<string | null>(null);
-  const [fontText, setFontText] = useState(settings.typography.fontFamily ?? '');
 
   const customNames = new Set(settings.customThemes.map((t) => t.name));
   const all = [...settings.customThemes, ...BUILT_IN_THEMES];
   const typography = settings.typography;
+  const family = typography.fontFamily;
+  const fonts =
+    family !== null && !COMMON_FONTS.includes(family) ? [family, ...COMMON_FONTS] : COMMON_FONTS;
 
   function apply(result: EditResult, onSuccess?: () => void): void {
     if (result.ok) {
@@ -143,18 +148,6 @@ export function AppearancePanel({ settings, onChange, onClose }: Props) {
   function setTypography(patch: Partial<Typography>): void {
     onChange({ ...settings, typography: { ...typography, ...patch } });
   }
-
-  function onFontInput(text: string): void {
-    setFontText(text);
-    if (text.trim() === '') setTypography({ fontFamily: null });
-    else {
-      const valid = parseTypography({ fontFamily: text }).fontFamily;
-      if (valid !== null) setTypography({ fontFamily: valid });
-    }
-  }
-
-  const fontInvalid =
-    fontText.trim() !== '' && parseTypography({ fontFamily: fontText }).fontFamily === null;
 
   function copyCode(): void {
     navigator.clipboard.writeText(encodeThemeCode(current)).then(
@@ -176,203 +169,220 @@ export function AppearancePanel({ settings, onChange, onClose }: Props) {
     <section className="appearance-panel" aria-label="Appearance">
       <div className="appearance-head">
         <strong>Appearance</strong>
-        <button type="button" onClick={onClose}>
-          Close
+        <button type="button" className="appearance-close" aria-label="Close" onClick={onClose}>
+          ×
         </button>
       </div>
 
-      {groups.map((group) => (
-        <div key={group.title}>
-          <h3>{group.title}</h3>
-          <div className="theme-grid">
-            {group.themes.map((theme) => (
-              <Swatch
-                key={theme.name}
-                theme={theme}
-                selected={theme.name === settings.themeName}
-                onSelect={() => {
-                  onChange(selectTheme(settings, theme.name));
-                }}
-                {...(customNames.has(theme.name)
-                  ? {
-                      onDelete: () => {
-                        onChange(deleteCustomTheme(settings, theme.name));
-                      },
-                    }
-                  : {})}
-              />
-            ))}
-          </div>
-        </div>
-      ))}
-
-      <h3>New theme</h3>
-      <div className="appearance-inline">
-        <input
-          type="text"
-          placeholder="Name"
-          maxLength={MAX_THEME_NAME_LENGTH}
-          value={draft.name}
-          onChange={(e) => {
-            setDraft({ ...draft, name: e.target.value });
-          }}
-        />
-        <label>
-          Background{' '}
-          <input
-            type="color"
-            value={draft.bg}
-            onChange={(e) => {
-              setDraft({ ...draft, bg: e.target.value });
-            }}
-          />
-        </label>
-        <label>
-          Text{' '}
-          <input
-            type="color"
-            value={draft.fg}
-            onChange={(e) => {
-              setDraft({ ...draft, fg: e.target.value });
-            }}
-          />
-        </label>
-        <button
-          type="button"
-          onClick={() => {
-            apply(addCustomTheme(settings, draft), () => {
-              setDraft({ ...draft, name: '' });
-            });
-          }}
-        >
-          Save theme
-        </button>
-      </div>
-
-      <h3>Share</h3>
-      <div className="appearance-inline">
-        <input
-          type="text"
-          readOnly
-          value={encodeThemeCode(current)}
-          aria-label="Code of the current theme"
-        />
-        <button type="button" onClick={copyCode}>
-          Copy
-        </button>
-      </div>
-      <div className="appearance-inline">
-        <input
-          type="text"
-          placeholder="Paste a code (EBR1:…)"
-          value={importText}
-          onChange={(e) => {
-            setImportText(e.target.value);
-          }}
-        />
-        <button
-          type="button"
-          disabled={importText.trim() === ''}
-          onClick={() => {
-            apply(importThemeCode(settings, importText), () => {
-              setImportText('');
-            });
-          }}
-        >
-          Import
-        </button>
-      </div>
-
-      <h3>Text</h3>
-      <label className="appearance-row">
-        <span>Font (empty keeps the book's own)</span>
-        <input
-          type="text"
-          list="ebr-fonts"
-          value={fontText}
-          maxLength={60}
-          aria-invalid={fontInvalid}
-          onChange={(e) => {
-            onFontInput(e.target.value);
-          }}
-        />
-        <datalist id="ebr-fonts">
-          {COMMON_FONTS.map((font) => (
-            <option key={font} value={font} />
+      <div className="appearance-body">
+        <div className="appearance-section">
+          <h3>Theme</h3>
+          {groups.map((group) => (
+            <div key={group.title}>
+              <div className="theme-group-title">{group.title}</div>
+              <div className="theme-grid">
+                {group.themes.map((theme) => (
+                  <Swatch
+                    key={theme.name}
+                    theme={theme}
+                    selected={theme.name === settings.themeName}
+                    onSelect={() => {
+                      onChange(selectTheme(settings, theme.name));
+                    }}
+                    {...(customNames.has(theme.name)
+                      ? {
+                          onDelete: () => {
+                            onChange(deleteCustomTheme(settings, theme.name));
+                          },
+                        }
+                      : {})}
+                  />
+                ))}
+              </div>
+            </div>
           ))}
-        </datalist>
-        {fontInvalid && <small>Use letters, digits, spaces, dots and hyphens only.</small>}
-      </label>
-      <Slider
-        label="Size"
-        suffix="%"
-        value={typography.fontSize}
-        min={FONT_SIZE_RANGE.min}
-        max={FONT_SIZE_RANGE.max}
-        step={5}
-        onChange={(fontSize) => {
-          setTypography({ fontSize });
-        }}
-      />
-      <label className="appearance-check">
-        <input
-          type="checkbox"
-          checked={typography.lineHeight === null}
-          onChange={(e) => {
-            setTypography({ lineHeight: e.target.checked ? null : 1.5 });
-          }}
-        />{' '}
-        Line height from the book
-      </label>
-      <Slider
-        label="Line height"
-        value={typography.lineHeight ?? 1.5}
-        min={LINE_HEIGHT_RANGE.min}
-        max={LINE_HEIGHT_RANGE.max}
-        step={0.05}
-        disabled={typography.lineHeight === null}
-        onChange={(lineHeight) => {
-          setTypography({ lineHeight: Math.round(lineHeight * 100) / 100 });
-        }}
-      />
-      <Slider
-        label="Text width"
-        suffix=" px"
-        value={typography.textWidth}
-        min={TEXT_WIDTH_RANGE.min}
-        max={TEXT_WIDTH_RANGE.max}
-        step={20}
-        onChange={(textWidth) => {
-          setTypography({ textWidth });
-        }}
-      />
-      <label className="appearance-row">
-        <span>Override strength</span>
-        <select
-          value={settings.overrideMode}
-          onChange={(e) => {
-            onChange({ ...settings, overrideMode: e.target.value as OverrideMode });
-          }}
-        >
-          <option value="strong">Strong (every element)</option>
-          <option value="basic">Basic (page and body only)</option>
-        </select>
-      </label>
-      <button
-        type="button"
-        onClick={() => {
-          setFontText('');
-          onChange({ ...settings, typography: defaultTypography() });
-        }}
-      >
-        Reset text settings
-      </button>
+        </div>
 
-      {message !== null && (
-        <p role="status" className="appearance-message">
-          {message}
-        </p>
-      )}
+        <div className="appearance-section">
+          <h3>Text</h3>
+
+          <label className="appearance-field">
+            <span>Font</span>
+            <select
+              value={family ?? ''}
+              onChange={(e) => {
+                setTypography({ fontFamily: e.target.value === '' ? null : e.target.value });
+              }}
+            >
+              <option value="">Book&apos;s own</option>
+              {fonts.map((font) => (
+                <option key={font} value={font}>
+                  {font}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="appearance-field">
+            <span className="appearance-field-head">
+              <span>Size</span>
+              <span className="appearance-value">{String(typography.fontSize)}%</span>
+            </span>
+            <input
+              type="range"
+              min={FONT_SIZE_RANGE.min}
+              max={FONT_SIZE_RANGE.max}
+              step={5}
+              value={typography.fontSize}
+              onChange={(e) => {
+                setTypography({ fontSize: Number(e.target.value) });
+              }}
+            />
+          </label>
+
+          <Segmented
+            label="Line spacing"
+            options={LINE_HEIGHTS}
+            value={typography.lineHeight}
+            onChange={(lineHeight) => {
+              setTypography({ lineHeight });
+            }}
+          />
+
+          <Segmented
+            label="Text width"
+            options={TEXT_WIDTHS}
+            value={typography.textWidth}
+            onChange={(textWidth) => {
+              setTypography({ textWidth });
+            }}
+          />
+
+          <button
+            type="button"
+            onClick={() => {
+              onChange({ ...settings, typography: defaultTypography() });
+            }}
+          >
+            Reset text settings
+          </button>
+        </div>
+
+        <details className="appearance-more">
+          <summary>Custom themes and sharing</summary>
+
+          <div className="appearance-field">
+            <span>New theme</span>
+            <div className="appearance-inline">
+              <input
+                type="text"
+                placeholder="Name"
+                maxLength={MAX_THEME_NAME_LENGTH}
+                value={draft.name}
+                onChange={(e) => {
+                  setDraft({ ...draft, name: e.target.value });
+                }}
+              />
+              <label title="Background color">
+                Bg{' '}
+                <input
+                  type="color"
+                  value={draft.bg}
+                  onChange={(e) => {
+                    setDraft({ ...draft, bg: e.target.value });
+                  }}
+                />
+              </label>
+              <label title="Text color">
+                Text{' '}
+                <input
+                  type="color"
+                  value={draft.fg}
+                  onChange={(e) => {
+                    setDraft({ ...draft, fg: e.target.value });
+                  }}
+                />
+              </label>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                apply(addCustomTheme(settings, draft), () => {
+                  setDraft({ ...draft, name: '' });
+                });
+              }}
+            >
+              Save theme
+            </button>
+          </div>
+
+          <div className="appearance-field">
+            <span>Share the current theme</span>
+            <div className="appearance-inline">
+              <input
+                type="text"
+                readOnly
+                value={encodeThemeCode(current)}
+                aria-label="Code of the current theme"
+              />
+              <button type="button" onClick={copyCode}>
+                Copy
+              </button>
+            </div>
+          </div>
+
+          <div className="appearance-field">
+            <span>Import a theme</span>
+            <div className="appearance-inline">
+              <input
+                type="text"
+                placeholder="Paste a code (EBR1:…)"
+                value={importText}
+                onChange={(e) => {
+                  setImportText(e.target.value);
+                }}
+              />
+              <button
+                type="button"
+                disabled={importText.trim() === ''}
+                onClick={() => {
+                  apply(importThemeCode(settings, importText), () => {
+                    setImportText('');
+                  });
+                }}
+              >
+                Import
+              </button>
+            </div>
+          </div>
+
+          {message !== null && (
+            <p role="status" className="appearance-message">
+              {message}
+            </p>
+          )}
+        </details>
+
+        <details className="appearance-more">
+          <summary>Advanced</summary>
+          <label className="appearance-field">
+            <span>Override strength</span>
+            <select
+              value={settings.overrideMode}
+              onChange={(e) => {
+                onChange({ ...settings, overrideMode: e.target.value as OverrideMode });
+              }}
+            >
+              <option value="strong">Strong (every element)</option>
+              <option value="basic">Basic (page and body only)</option>
+            </select>
+            <small className="appearance-hint">
+              Use Basic if a book looks wrong with Strong; Strong fixes books that color their own
+              text.
+            </small>
+          </label>
+        </details>
+      </div>
     </section>
   );
 }

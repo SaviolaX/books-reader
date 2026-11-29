@@ -151,9 +151,10 @@ body,
   color: var(--ebr-fg, CanvasText);
 }
 
-.reader button,
-.reader input:not([type='range'], [type='color'], [type='checkbox']),
-.reader select {
+/* :where() keeps this at the lowest specificity, so contents, swatches etc. can restyle buttons. */
+:where(.reader) button,
+:where(.reader) input:not([type='range'], [type='color'], [type='checkbox']),
+:where(.reader) select {
   color: inherit;
   font: inherit;
   background: color-mix(in srgb, currentColor 8%, transparent);
@@ -162,45 +163,187 @@ body,
   padding: 0.15rem 0.5rem;
 }
 
+:where(.reader) button:disabled {
+  opacity: 0.5;
+}
+
 .reader-settings-toggle {
   margin-left: auto;
 }
 
 .appearance-panel {
+  --ebr-accent: #4a8cff;
   position: absolute;
   top: 2.4rem;
   right: 0.5rem;
   z-index: 10;
   box-sizing: border-box;
-  width: 23rem;
+  width: 25rem;
+  max-width: calc(100% - 1rem);
   max-height: calc(100% - 3.5rem);
   overflow: auto;
-  padding: 0.75rem;
-  font-size: 0.85rem;
+  font-size: 0.875rem;
   background: var(--ebr-bg, Canvas);
   color: var(--ebr-fg, CanvasText);
   border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
-  border-radius: 6px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
 }
 
-.appearance-panel h3 {
-  margin: 0.9rem 0 0.4rem;
-  font-size: 0.8rem;
+.appearance-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.9rem;
+  background: var(--ebr-bg, Canvas);
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.appearance-close {
+  width: 1.8rem;
+  height: 1.8rem;
+  padding: 0;
+  line-height: 1;
+  font-size: 1.1rem;
+}
+
+.appearance-body {
+  padding: 0 0.9rem 0.9rem;
+}
+
+.appearance-section {
+  padding: 0.8rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.appearance-section h3 {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+}
+
+.theme-group-title {
+  margin: 0.5rem 0 0.3rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.65;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.theme-item {
+  position: relative;
+  min-width: 0;
+}
+
+.theme-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  border-radius: 6px;
+}
+
+.theme-swatch-sample {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.theme-swatch-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+}
+
+.theme-swatch.selected {
+  outline: 2px solid var(--ebr-accent);
+  outline-offset: 1px;
+}
+
+.theme-delete {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 1.2rem;
+  height: 1.2rem;
+  padding: 0;
+  line-height: 1;
+  border-radius: 50%;
+}
+
+.appearance-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.8rem;
+}
+
+.appearance-field-head {
+  display: flex;
+  justify-content: space-between;
+}
+
+.appearance-value {
   opacity: 0.7;
 }
 
-.appearance-head,
+.appearance-hint {
+  opacity: 0.7;
+}
+
+.segmented {
+  display: flex;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.segmented button {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem 0.2rem;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.segmented button + button {
+  border-left: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.segmented button[aria-pressed='true'] {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  font-weight: 600;
+}
+
+.appearance-more {
+  padding: 0.6rem 0 0;
+}
+
+.appearance-more summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.2rem 0 0.6rem;
+}
+
 .appearance-inline {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  margin-bottom: 0.4rem;
-}
-
-.appearance-head {
-  justify-content: space-between;
 }
 
 .appearance-inline input[type='text'] {
@@ -208,43 +351,6 @@ body,
   min-width: 0;
 }
 
-.theme-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.4rem;
-}
-
-.theme-item {
-  display: flex;
-  gap: 0.2rem;
-}
-
-.theme-swatch {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-}
-
-.theme-swatch.selected {
-  outline: 2px solid currentColor;
-  outline-offset: 1px;
-}
-
-.appearance-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  margin-bottom: 0.5rem;
-}
-
-.appearance-check {
-  display: block;
-  margin-bottom: 0.2rem;
-}
-
 .appearance-message {
-  margin: 0.6rem 0 0;
+  margin: 0.2rem 0 0;
 }

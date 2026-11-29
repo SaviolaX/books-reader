@@ -9,11 +9,25 @@ interface Props {
   onSelect: (id: string) => void;
 }
 
+interface Seen {
+  items: readonly TocItem[];
+  id: string | null;
+}
+
 export function TocPanel({ items, currentId, onSelect }: Props) {
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [seen, setSeen] = useState<Seen>({ items, id: null });
   const currentRef = useRef<HTMLButtonElement>(null);
 
-  const forced = new Set(currentId === null ? [] : findAncestorIds(items, currentId));
+  // When the reading position (or the contents) changes, open the parents of the current entry once.
+  // After that the user decides: a parent can be closed even while it contains the current entry.
+  if (seen.items !== items || seen.id !== currentId) {
+    setSeen({ items, id: currentId });
+    if (currentId !== null) {
+      const ancestors = findAncestorIds(items, currentId);
+      if (ancestors.length > 0) setOpened((prev) => new Set([...prev, ...ancestors]));
+    }
+  }
 
   useEffect(() => {
     currentRef.current?.scrollIntoView({ block: 'nearest' });
@@ -33,7 +47,7 @@ export function TocPanel({ items, currentId, onSelect }: Props) {
       <ul>
         {list.map((item) => {
           const hasChildren = item.subitems.length > 0;
-          const isOpen = opened.has(item.id) || forced.has(item.id);
+          const isOpen = opened.has(item.id);
           const isCurrent = item.id === currentId;
           return (
             <li key={item.id}>
