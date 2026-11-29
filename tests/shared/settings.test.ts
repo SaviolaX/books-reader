@@ -7,25 +7,25 @@ import { defaultTypography } from '@shared/pure/typography';
 
 const mine = { name: 'Mine', bg: '#102030', fg: '#eeeeee' };
 
-describe('settings v2', () => {
+describe('settings', () => {
   it('upgrades a version 1 file to the defaults', () => {
     const r = migrate({ version: 1 }, SETTINGS_MIGRATIONS);
     expect(r.ok && parseSettings(r.data)).toEqual(defaultSettings());
   });
 
   it('fills missing fields and keeps good ones', () => {
-    expect(parseSettings({ version: 2, themeName: 'Dark' })).toEqual({
+    expect(parseSettings({ version: 3, themeName: 'Dark' })).toEqual({
       ...defaultSettings(),
       themeName: 'Dark',
     });
-    expect(parseSettings({ version: 2, overrideMode: 'basic' })).toMatchObject({
+    expect(parseSettings({ version: 3, overrideMode: 'basic' })).toMatchObject({
       overrideMode: 'basic',
     });
   });
 
   it('falls back field by field on bad data', () => {
     const parsed = parseSettings({
-      version: 2,
+      version: 3,
       themeName: 'Nope',
       customThemes: 'x',
       typography: { fontSize: 9999 },
@@ -38,7 +38,7 @@ describe('settings v2', () => {
   });
 
   it('accepts a custom theme as the selected one', () => {
-    expect(parseSettings({ version: 2, themeName: 'Mine', customThemes: [mine] })?.themeName).toBe(
+    expect(parseSettings({ version: 3, themeName: 'Mine', customThemes: [mine] })?.themeName).toBe(
       'Mine',
     );
   });

@@ -13,8 +13,15 @@ export interface RelocateEvent {
   tocItemId: string | null;
 }
 
+export interface ZoomEvent {
+  /** Page scale (1 = 100%) the reader zoomed to; `null` means fit width. */
+  zoom: number | null;
+}
+
 export interface BookViewEvents {
   relocate: RelocateEvent;
+  /** The reader changed the zoom itself (for example Ctrl+wheel); reported once it settles. */
+  zoom: ZoomEvent;
 }
 
 /**
@@ -30,6 +37,8 @@ export interface BookView {
   next(): Promise<void>;
   prev(): Promise<void>;
   toc(): TocItem[];
+  /** A small image of the cover, or `null` when the book has none. Never rejects. */
+  getCover(): Promise<Blob | null>;
   /** Applies theme and text settings; may be called before `open` and again at any time. */
   applyAppearance(appearance: Appearance): void;
   on<K extends keyof BookViewEvents>(event: K, handler: (e: BookViewEvents[K]) => void): () => void;

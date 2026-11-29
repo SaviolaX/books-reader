@@ -3,7 +3,8 @@
 Windows desktop e-book reader (EPUB, FB2, PDF) built with Electron, TypeScript and React.
 
 > **Status:** early development (roadmap in `CLAUDE.md`). EPUB reading works at a basic level; FB2
-> routing is in place but still needs real-book validation, and PDF is not supported yet.
+> routing is in place but still needs real-book validation, and PDF opens in a basic viewer
+> (no search yet; the packaged build is not checked).
 
 ## What works now
 
@@ -19,8 +20,11 @@ Windows desktop e-book reader (EPUB, FB2, PDF) built with Electron, TypeScript a
   Text settings: font, size, line height, text width. Changes show at once and are remembered.
 - FB2 extensions (`.fb2`, `.fb2.zip`, `.fbz`) are routed to foliate-js; real-book validation is
   still in progress.
+- PDF: continuous scrolling, contents (or "Page N" groups when the file has no outline), text
+  selection, position remembered. Pages are recolored to the theme (switchable in the Aa panel);
+  zoom presets there, or Ctrl + mouse wheel.
 
-Not done yet: bookmarks, notes, search, library, real-book FB2 validation, PDF.
+Not done yet: bookmarks, notes, search, library, real-book FB2 validation, PDF search.
 
 ## Development
 

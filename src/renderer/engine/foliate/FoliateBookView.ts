@@ -26,6 +26,7 @@ interface FoliateRenderer extends HTMLElement {
 interface FoliateBook {
   toc?: FoliateTocItem[];
   metadata?: { title?: unknown; author?: unknown };
+  getCover?: () => Promise<Blob | null | undefined> | Blob | null | undefined;
 }
 
 interface FoliateRelocateDetail {
@@ -80,6 +81,7 @@ export class FoliateBookView implements BookView {
   private readonly hrefs = new Map<string, string>();
   private readonly handlers: { [K in keyof BookViewEvents]: Set<Handler<K>> } = {
     relocate: new Set(),
+    zoom: new Set(),
   };
   private readonly edgeGate = createEdgeGate();
   private tocItems: TocItem[] = [];
@@ -155,6 +157,15 @@ export class FoliateBookView implements BookView {
 
   toc(): TocItem[] {
     return this.tocItems;
+  }
+
+  async getCover(): Promise<Blob | null> {
+    try {
+      return (await this.view.book.getCover?.()) ?? null;
+    } catch (error) {
+      console.warn('Could not read the cover', error);
+      return null;
+    }
   }
 
   applyAppearance(appearance: Appearance): void {

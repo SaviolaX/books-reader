@@ -3,7 +3,7 @@
 Features, usage, build and release: see `README.md` (to be written as the app grows).
 This file holds only working rules, architecture, the reasons behind decisions, quirks, and the roadmap.
 
-**Status: tasks 1–5 are done; task 6 (PDF) is in progress, step 6a is written but not yet checked in a real window.** FB2 was smoke-tested with a real book: it opens and contents-tree navigation works. Follow-up checks for footnotes, images, and covers are still advisable; notes validation waits for task 7. Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
+**Status: tasks 1–5 are done; task 6 (PDF) is in progress, step 6a works in a real dev window (user-tested); step 6b (recolor switch, zoom setting, cover) is written but not yet checked; the packaged build is untested.** FB2 was smoke-tested with a real book: it opens and contents-tree navigation works. Follow-up checks for footnotes, images, and covers are still advisable; notes validation waits for task 7. Everything marked _Plan_ is a plan until its roadmap box is ticked. Never describe a plan as if it works.
 
 ## 1. Project summary
 
@@ -278,6 +278,7 @@ Found while testing task 2 in a real Electron window (xvfb, Linux). Add new prob
   - The position is saved over IPC from `beforeunload`; main waits for pending writes in `before-quit` (`services/json-store.ts`).
   - `fs.rename` over an existing file can fail with EPERM/EBUSY/EACCES while an antivirus scanner or indexer holds it; atomic writes retry a few times.
   - If loading book data fails, the reader falls back to empty data and a later save overwrites the file. Fine while only the position is stored; revisit when notes arrive.
+- **PDF (task 6):** every page is assumed to be the size of page 1 until it is rendered, then the layout corrects itself (the scrollbar can jump in a PDF with mixed page sizes; measure in task 8). A page on screen shares its `PDFPageProxy` with `getPage`, so call `cleanup()` only for pages without a view. pdf.js 6 has no `isEvalSupported` option and no `PDFDocumentProxy.destroy()` (use `loadingTask.destroy()`). Wheel zoom is saved after 400 ms of stillness. Zoom and recolor are global settings (settings v3), not per book.
 - **Open dialog** cannot filter `fb2.zip` on Windows; the filter allows `zip` and the main process rejects anything that is not a supported book.
 
 ## 9. Open decisions (ask me before doing these)

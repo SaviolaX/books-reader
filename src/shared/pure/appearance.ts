@@ -7,5 +7,6 @@ export function resolveAppearance(settings: Settings): Appearance {
     theme: findTheme(settings.themeName, settings.customThemes) ?? LIGHT_THEME,
     typography: settings.typography,
     overrideMode: settings.overrideMode,
+    pdf: settings.pdf,
   };
 }

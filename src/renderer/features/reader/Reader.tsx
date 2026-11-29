@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { resolveAppearance } from '@shared/pure/appearance';
 import { computeBookId } from '@shared/pure/book-id';
+import { getSupportedExtension } from '@shared/pure/formats';
 import { findTocItem } from '@shared/pure/toc';
 import type { BookData, Location, Settings, TocItem } from '@shared/types';
 import { EngineError, createBookView } from '@renderer/engine/registry';
@@ -33,6 +34,7 @@ export function Reader({ file, onClose }: Props) {
   const [fraction, setFraction] = useState(0);
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
+  const settingsRef = useRef<Settings | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
 
   useEffect(() => {
@@ -83,7 +85,16 @@ export function Reader({ file, onClose }: Props) {
         const settings = await loadSettings();
         if (isCancelled()) return;
         view.applyAppearance(resolveAppearance(settings));
+        settingsRef.current = settings;
         setSettings(settings);
+        view.on('zoom', ({ zoom }) => {
+          const current = settingsRef.current;
+          if (current === null) return;
+          const next: Settings = { ...current, pdf: { ...current.pdf, zoom } };
+          settingsRef.current = next;
+          setSettings(next);
+          void saveSettings(next);
+        });
         const id = await computeBookId(await file.arrayBuffer());
         const data = await loadBookData(id);
         if (isCancelled()) return;
@@ -118,6 +129,7 @@ export function Reader({ file, onClose }: Props) {
 
   // Live preview: restyle the open book at once, then store the settings.
   const changeSettings = (next: Settings): void => {
+    settingsRef.current = next;
     setSettings(next);
     viewRef.current?.applyAppearance(resolveAppearance(next));
     void saveSettings(next);
@@ -154,6 +166,7 @@ export function Reader({ file, onClose }: Props) {
       {panelOpen && settings !== null && (
         <AppearancePanel
           settings={settings}
+          showPdf={getSupportedExtension(file.name) === '.pdf'}
           onChange={changeSettings}
           onClose={() => {
             setPanelOpen(false);

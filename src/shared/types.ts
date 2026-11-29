@@ -37,12 +37,13 @@ export interface BookData {
 
 /** App settings (`userData/settings.json`). */
 export interface Settings {
-  version: 2;
+  version: 3;
   /** Name of the selected theme, built-in or custom. */
   themeName: string;
   customThemes: Theme[];
   typography: Typography;
   overrideMode: OverrideMode;
+  pdf: PdfSettings;
 }
 
 /** How hard theme and typography override the styles of the book itself (see book-css). */
@@ -53,6 +54,15 @@ export interface Appearance {
   theme: Theme;
   typography: Typography;
   overrideMode: OverrideMode;
+  pdf: PdfSettings;
+}
+
+/** How PDF pages are shown. */
+export interface PdfSettings {
+  /** Map the white page to the theme background and black text to the theme text color. */
+  recolor: boolean;
+  /** Page scale (1 = 100%); `null` fits the page width. */
+  zoom: number | null;
 }
 
 /** A reading theme. Colors are normalized `#rrggbb`. */

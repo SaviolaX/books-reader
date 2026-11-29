@@ -11,7 +11,7 @@ import {
 import { encodeThemeCode } from '@shared/pure/theme-code';
 import { BUILT_IN_THEMES, MAX_THEME_NAME_LENGTH, themeGroup } from '@shared/pure/themes';
 import { FONT_SIZE_RANGE, defaultTypography } from '@shared/pure/typography';
-import type { OverrideMode, Settings, Theme, Typography } from '@shared/types';
+import type { OverrideMode, PdfSettings, Settings, Theme, Typography } from '@shared/types';
 
 const COMMON_FONTS = [
   'Georgia',
@@ -40,6 +40,15 @@ const TEXT_WIDTHS: readonly { label: string; value: number }[] = [
   { label: 'Full', value: 1600 },
 ];
 
+const PDF_ZOOMS: readonly { label: string; value: number | null }[] = [
+  { label: 'Fit width', value: null },
+  { label: '75%', value: 0.75 },
+  { label: '100%', value: 1 },
+  { label: '125%', value: 1.25 },
+  { label: '150%', value: 1.5 },
+  { label: '200%', value: 2 },
+];
+
 const MESSAGES: Record<EditFailure, string> = {
   INVALID_THEME: 'Enter a name and two valid colors.',
   NAME_TAKEN: 'A theme with this name already exists.',
@@ -49,6 +58,8 @@ const MESSAGES: Record<EditFailure, string> = {
 
 interface Props {
   settings: Settings;
+  /** The open book is a PDF: show the page settings instead of the text settings. */
+  showPdf: boolean;
   onChange: (settings: Settings) => void;
   onClose: () => void;
 }
@@ -122,7 +133,7 @@ function Segmented<T extends number | null>({
   );
 }
 
-export function AppearancePanel({ settings, onChange, onClose }: Props) {
+export function AppearancePanel({ settings, showPdf, onChange, onClose }: Props) {
   const current = resolveAppearance(settings).theme;
   const [draft, setDraft] = useState<Theme>({ name: '', bg: current.bg, fg: current.fg });
   const [importText, setImportText] = useState('');
@@ -147,6 +158,10 @@ export function AppearancePanel({ settings, onChange, onClose }: Props) {
 
   function setTypography(patch: Partial<Typography>): void {
     onChange({ ...settings, typography: { ...typography, ...patch } });
+  }
+
+  function setPdf(patch: Partial<PdfSettings>): void {
+    onChange({ ...settings, pdf: { ...settings.pdf, ...patch } });
   }
 
   function copyCode(): void {
@@ -203,7 +218,7 @@ export function AppearancePanel({ settings, onChange, onClose }: Props) {
           ))}
         </div>
 
-        <div className="appearance-section">
+        <div className="appearance-section" hidden={showPdf}>
           <h3>Text</h3>
 
           <label className="appearance-field">
@@ -267,6 +282,33 @@ export function AppearancePanel({ settings, onChange, onClose }: Props) {
             Reset text settings
           </button>
         </div>
+
+        {showPdf && (
+          <div className="appearance-section">
+            <h3>PDF pages</h3>
+
+            <label className="appearance-inline">
+              <input
+                type="checkbox"
+                checked={settings.pdf.recolor}
+                onChange={(e) => {
+                  setPdf({ recolor: e.target.checked });
+                }}
+              />
+              Recolor pages to the theme
+            </label>
+
+            <Segmented
+              label="Zoom"
+              options={PDF_ZOOMS}
+              value={settings.pdf.zoom}
+              onChange={(zoom) => {
+                setPdf({ zoom });
+              }}
+            />
+            <small className="appearance-hint">Ctrl + mouse wheel zooms too.</small>
+          </div>
+        )}
 
         <details className="appearance-more">
           <summary>Custom themes and sharing</summary>

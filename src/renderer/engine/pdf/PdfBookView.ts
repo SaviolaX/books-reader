@@ -12,6 +12,7 @@ import {
   type PageSlot,
 } from '@shared/pure/pdf-layout';
 import { recolorMap } from '@shared/pure/pdf-recolor';
+import { PDF_ZOOM_RANGE, clampZoom } from '@shared/pure/pdf-settings';
 import { buildPageToc, currentTocId, destTopY, fractionFromTop } from '@shared/pure/pdf-toc';
 import type { Appearance, Location, TocItem } from '@shared/types';
 import type { BookInfo, BookView, BookViewEvents, RelocateEvent } from '../BookView';
@@ -19,8 +20,10 @@ import type { BookInfo, BookView, BookViewEvents, RelocateEvent } from '../BookV
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Space around the stack of pages (px). */
 const PAD = 16;
-const MIN_SCALE = 0.25;
-const MAX_SCALE = 5;
+/** Width (px) of the cover image. */
+const COVER_WIDTH = 400;
+/** A zoom the reader made itself is reported once it has been still for this long (ms). */
+const ZOOM_REPORT_MS = 400;
 /** Pages beyond the visible range (plus overscan) that keep their canvas before being dropped. */
 const KEEP_PAGES = 3;
 const OVERSCAN = 1;
@@ -75,6 +78,7 @@ export class PdfBookView implements BookView {
   private readonly filterFuncs: Record<'r' | 'g' | 'b', SVGElement>;
   private readonly handlers: { [K in keyof BookViewEvents]: Set<Handler<K>> } = {
     relocate: new Set(),
+    zoom: new Set(),
   };
   private readonly views = new Map<number, PageView>();
   private readonly resizeObserver: ResizeObserver;
@@ -90,6 +94,10 @@ export class PdfBookView implements BookView {
   private tocEntries: { id: string; page: number }[] = [];
   private tocTargets = new Map<string, TocTarget>();
   private appearance: Appearance | null = null;
+  private recolor = true;
+  /** Last zoom taken from the settings (`null` = fit width); `undefined` before the first one. */
+  private appliedZoom: number | null | undefined = undefined;
+  private zoomTimer: ReturnType<typeof setTimeout> | undefined;
   private frame = 0;
   private opened = false;
   private destroyed = false;
@@ -172,7 +180,8 @@ export class PdfBookView implements BookView {
     if (target.top !== null) {
       const page = await doc.getPage(target.pageIndex + 1);
       fraction = fractionFromTop(target.top, page.view);
-      page.cleanup();
+      // A page on screen shares this proxy; releasing it would break its render.
+      if (!this.views.has(target.pageIndex)) page.cleanup();
     }
     if (this.destroyed) return;
     this.scrollToLocation(target.pageIndex + 1, fraction);
@@ -198,9 +207,33 @@ export class PdfBookView implements BookView {
     return this.tocItems;
   }
 
+  async getCover(): Promise<Blob | null> {
+    const doc = this.doc;
+    if (!doc) return null;
+    try {
+      const page = await doc.getPage(1);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: COVER_WIDTH / base.width });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      await page.render({ canvas, viewport, background: 'rgb(255,255,255)' }).promise;
+      // A page on screen shares this proxy; releasing it would break its render.
+      if (!this.views.has(0)) page.cleanup();
+      return await new Promise<Blob | null>((resolve) => {
+        canvas.toBlob(resolve, 'image/png');
+      });
+    } catch (error) {
+      console.warn('Could not render the cover', error);
+      return null;
+    }
+  }
+
   applyAppearance(appearance: Appearance): void {
     this.appearance = appearance;
     const { bg, fg } = appearance.theme;
+    this.recolor = appearance.pdf.recolor;
+    this.applyZoom(appearance.pdf.zoom);
     this.scroller.style.background = bg;
     const map = recolorMap(bg, fg);
     if (map) {
@@ -210,7 +243,28 @@ export class PdfBookView implements BookView {
         func.setAttribute('intercept', String(map[key].intercept));
       }
     }
-    for (const view of this.views.values()) view.el.style.background = bg;
+    for (const view of this.views.values()) {
+      view.el.style.background = this.pageBackground();
+      if (view.canvas) view.canvas.style.filter = this.canvasFilter();
+    }
+  }
+
+  /** Shows the pages at the zoom the settings ask for; the same value again changes nothing. */
+  private applyZoom(zoom: number | null): void {
+    if (zoom === this.appliedZoom) return;
+    this.appliedZoom = zoom;
+    this.zoom = zoom === null ? 'fit-width' : clampZoom(zoom);
+    if (!this.opened) return;
+    this.relayout(this.locate());
+    this.updateVisible();
+  }
+
+  private pageBackground(): string {
+    return this.recolor ? (this.appearance?.theme.bg ?? '#ffffff') : '#ffffff';
+  }
+
+  private canvasFilter(): string {
+    return this.recolor ? `url(#${this.filterId})` : '';
   }
 
   on<K extends keyof BookViewEvents>(event: K, handler: Handler<K>): () => void {
@@ -225,7 +279,9 @@ export class PdfBookView implements BookView {
     if (this.destroyed) return;
     this.destroyed = true;
     cancelAnimationFrame(this.frame);
+    clearTimeout(this.zoomTimer);
     this.handlers.relocate.clear();
+    this.handlers.zoom.clear();
     this.resizeObserver.disconnect();
     for (const view of [...this.views.values()]) this.dropView(view);
     this.scroller.remove();
@@ -283,8 +339,8 @@ export class PdfBookView implements BookView {
     const wanted =
       this.zoom === 'fit-width' ? (this.scroller.clientWidth - PAD * 2) / base : this.zoom;
     return Math.min(
-      MAX_SCALE,
-      Math.max(MIN_SCALE, Number.isFinite(wanted) && wanted > 0 ? wanted : 1),
+      PDF_ZOOM_RANGE.max,
+      Math.max(PDF_ZOOM_RANGE.min, Number.isFinite(wanted) && wanted > 0 ? wanted : 1),
     );
   }
 
@@ -357,7 +413,7 @@ export class PdfBookView implements BookView {
     el.className = 'pdf-page';
     el.style.position = 'absolute';
     el.style.overflow = 'hidden';
-    el.style.background = this.appearance?.theme.bg ?? '#ffffff';
+    el.style.background = this.pageBackground();
     el.dataset['page'] = String(index + 1);
     this.sizer.append(el);
     const view: PageView = {
@@ -410,7 +466,7 @@ export class PdfBookView implements BookView {
       canvas.style.width = `${String(viewport.width)}px`;
       canvas.style.height = `${String(viewport.height)}px`;
       canvas.style.display = 'block';
-      canvas.style.filter = `url(#${this.filterId})`;
+      canvas.style.filter = this.canvasFilter();
 
       const task = page.render({
         canvas,
@@ -550,10 +606,16 @@ export class PdfBookView implements BookView {
   private readonly onWheel = (e: WheelEvent): void => {
     if (!e.ctrlKey || !this.opened) return;
     e.preventDefault();
-    const current = this.scale;
-    this.zoom = Math.min(MAX_SCALE, Math.max(MIN_SCALE, current * (e.deltaY < 0 ? 1.1 : 1 / 1.1)));
+    const zoom = clampZoom(this.scale * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
+    this.zoom = zoom;
+    this.appliedZoom = zoom;
     this.relayout(this.locate());
     this.updateVisible();
+    // Saving on every wheel tick would hammer the disk; report once the wheel is still.
+    clearTimeout(this.zoomTimer);
+    this.zoomTimer = setTimeout(() => {
+      for (const handler of this.handlers.zoom) handler({ zoom });
+    }, ZOOM_REPORT_MS);
   };
 
   private emitRelocate(): void {

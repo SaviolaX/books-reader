@@ -27,10 +27,10 @@ describe('settings', () => {
     expect(defaultSettings().version).toBe(SETTINGS_MIGRATIONS.length + 1);
   });
 
-  it('accepts version 2 and rejects the rest', () => {
-    expect(parseSettings({ version: 2 })).toEqual(defaultSettings());
-    expect(parseSettings({ version: 1 })).toBeNull();
-    expect(parseSettings({ version: 3 })).toBeNull();
+  it('accepts version 3 and rejects the rest', () => {
+    expect(parseSettings({ version: 3 })).toEqual(defaultSettings());
+    expect(parseSettings({ version: 2 })).toBeNull();
+    expect(parseSettings({ version: 4 })).toBeNull();
     expect(parseSettings(null)).toBeNull();
   });
 });
