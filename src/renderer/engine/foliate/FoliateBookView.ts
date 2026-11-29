@@ -1,6 +1,7 @@
 import '@renderer/vendor/foliate-js/view.js';
+import { buildBookCss } from '@shared/pure/book-css';
 import { createEdgeGate, type EdgeState } from '@shared/pure/section-scroll';
-import type { Location, TocItem } from '@shared/types';
+import type { Appearance, Location, TocItem } from '@shared/types';
 import type { BookInfo, BookView, BookViewEvents, RelocateEvent } from '../BookView';
 
 // Minimal shapes of the untyped foliate-js objects we touch. Verified against the vendored commit.
@@ -18,6 +19,7 @@ interface FoliateRenderer extends HTMLElement {
   /** True only at the very start / end of the whole book (no adjacent section). */
   readonly atStart: boolean;
   readonly atEnd: boolean;
+  setStyles(styles: string): void;
 }
 
 interface FoliateBook {
@@ -81,6 +83,8 @@ export class FoliateBookView implements BookView {
   private readonly edgeGate = createEdgeGate();
   private tocItems: TocItem[] = [];
   private destroyed = false;
+  private opened = false;
+  private appearance: Appearance | null = null;
 
   constructor(private readonly container: HTMLElement) {
     this.view = document.createElement('foliate-view') as FoliateViewElement;
@@ -104,6 +108,8 @@ export class FoliateBookView implements BookView {
 
     // Set before the first layout so the book never flashes in paginated mode.
     view.renderer.setAttribute('flow', 'scrolled');
+    this.opened = true;
+    if (this.appearance) this.pushAppearance(this.appearance);
 
     this.tocItems = convertToc(view.book.toc ?? [], this.hrefs);
 
@@ -143,6 +149,20 @@ export class FoliateBookView implements BookView {
 
   toc(): TocItem[] {
     return this.tocItems;
+  }
+
+  applyAppearance(appearance: Appearance): void {
+    this.appearance = appearance;
+    if (this.opened && !this.destroyed) this.pushAppearance(appearance);
+  }
+
+  /** The renderer keeps the styles and re-applies them to every section it loads. */
+  private pushAppearance(appearance: Appearance): void {
+    const { renderer } = this.view;
+    renderer.setStyles(
+      buildBookCss(appearance.theme, appearance.typography, appearance.overrideMode),
+    );
+    renderer.setAttribute('max-inline-size', `${String(appearance.typography.textWidth)}px`);
   }
 
   on<K extends keyof BookViewEvents>(event: K, handler: Handler<K>): () => void {

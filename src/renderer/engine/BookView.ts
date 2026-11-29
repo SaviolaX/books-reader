@@ -1,4 +1,4 @@
-import type { Location, TocItem } from '@shared/types';
+import type { Appearance, Location, TocItem } from '@shared/types';
 
 export interface BookInfo {
   title: string;
@@ -30,6 +30,8 @@ export interface BookView {
   next(): Promise<void>;
   prev(): Promise<void>;
   toc(): TocItem[];
+  /** Applies theme and text settings; may be called before `open` and again at any time. */
+  applyAppearance(appearance: Appearance): void;
   on<K extends keyof BookViewEvents>(event: K, handler: (e: BookViewEvents[K]) => void): () => void;
   destroy(): void;
 }

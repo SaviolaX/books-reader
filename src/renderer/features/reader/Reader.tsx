@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { resolveAppearance } from '@shared/pure/appearance';
 import { computeBookId } from '@shared/pure/book-id';
 import { findTocItem } from '@shared/pure/toc';
 import type { BookData, Location, TocItem } from '@shared/types';
@@ -6,6 +7,7 @@ import { EngineError, createBookView } from '@renderer/engine/registry';
 import type { BookInfo, BookView } from '@renderer/engine/BookView';
 import { TocPanel } from '../contents/TocPanel';
 import { loadBookData, saveBookData } from './book-storage';
+import { loadSettings } from './settings-storage';
 
 const SAVE_DELAY_MS = 1000;
 
@@ -75,6 +77,9 @@ export function Reader({ file, onClose }: Props) {
         }
         session.view = view;
         viewRef.current = view;
+        const settings = await loadSettings();
+        if (isCancelled()) return;
+        view.applyAppearance(resolveAppearance(settings));
         const id = await computeBookId(await file.arrayBuffer());
         const data = await loadBookData(id);
         if (isCancelled()) return;

@@ -35,9 +35,24 @@ export interface BookData {
   position: Location | null;
 }
 
-/** App settings (`userData/settings.json`). Themes and typography join in task 4. */
+/** App settings (`userData/settings.json`). */
 export interface Settings {
-  version: 1;
+  version: 2;
+  /** Name of the selected theme, built-in or custom. */
+  themeName: string;
+  customThemes: Theme[];
+  typography: Typography;
+  overrideMode: OverrideMode;
+}
+
+/** How hard theme and typography override the styles of the book itself (see book-css). */
+export type OverrideMode = 'basic' | 'strong';
+
+/** Everything the engine needs to style a book. */
+export interface Appearance {
+  theme: Theme;
+  typography: Typography;
+  overrideMode: OverrideMode;
 }
 
 /** A reading theme. Colors are normalized `#rrggbb`. */

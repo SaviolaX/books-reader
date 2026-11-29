@@ -41,3 +41,26 @@ export function parseTheme(value: unknown): Theme | null {
   const fg = normalizeHexColor(v['fg']);
   return bg === null || fg === null ? null : { name, bg, fg };
 }
+
+export const MAX_CUSTOM_THEMES = 50;
+
+const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+/** Keeps valid custom themes whose names are still free (not built-in, not used earlier). */
+export function sanitizeCustomThemes(value: unknown): Theme[] {
+  if (!Array.isArray(value)) return [];
+  const result: Theme[] = [];
+  for (const item of value as unknown[]) {
+    const theme = parseTheme(item);
+    if (theme === null) continue;
+    const taken = [...BUILT_IN_THEMES, ...result].some((t) => sameName(t.name, theme.name));
+    if (!taken) result.push(theme);
+    if (result.length >= MAX_CUSTOM_THEMES) break;
+  }
+  return result;
+}
+
+/** Looks a theme up by exact name among custom and built-in themes; `null` if there is none. */
+export function findTheme(name: string, custom: readonly Theme[]): Theme | null {
+  return [...custom, ...BUILT_IN_THEMES].find((t) => t.name === name) ?? null;
+}

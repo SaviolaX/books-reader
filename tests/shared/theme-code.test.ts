@@ -14,10 +14,10 @@ describe('theme codes', () => {
   });
 
   it('accepts padded and unpadded base64url, and surrounding whitespace', () => {
-    const json = JSON.stringify({ name: 'A', bg: '#ffffff', fg: '#000000' });
+    const json = JSON.stringify({ name: 'AB', bg: '#ffffff', fg: '#000000' });
     const padded = `EBR1:${urlSafe(btoa(json))}`;
     expect(padded).toContain('=');
-    const expected = { name: 'A', bg: '#ffffff', fg: '#000000' };
+    const expected = { name: 'AB', bg: '#ffffff', fg: '#000000' };
     expect(decodeThemeCode(padded)).toEqual(expected);
     expect(decodeThemeCode(` ${padded.replaceAll('=', '')}\n`)).toEqual(expected);
   });

@@ -1,10 +1,10 @@
-import type { Theme, Typography } from '../types';
+import type { OverrideMode, Theme, Typography } from '../types';
 import { normalizeHexColor } from './color';
 import { LIGHT_THEME } from './themes';
 import { parseTypography } from './typography';
 
 /** `basic`: only `html`/`body`. `strong`: every element (books that color their own text). */
-export type OverrideMode = 'basic' | 'strong';
+export type { OverrideMode };
 
 /**
  * CSS injected into every book section through the renderer's `setStyles`. Colors and numbers are

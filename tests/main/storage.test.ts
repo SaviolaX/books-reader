@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { emptyBookData } from '@shared/pure/book-data';
+import { defaultSettings } from '@shared/pure/settings';
 import { createStorage } from '@main/services/storage';
 import type { BookData } from '@shared/types';
 
@@ -76,9 +77,17 @@ describe('book data', () => {
 describe('settings', () => {
   it('has defaults and round-trips', async () => {
     const store = createStorage(dir);
-    expect(await store.loadSettings()).toEqual({ ok: true, data: { version: 1 } });
-    expect(await store.saveSettings({ version: 1 })).toEqual({ ok: true, data: null });
-    expect(JSON.parse(await readFile(join(dir, 'settings.json'), 'utf8'))).toEqual({ version: 1 });
+    expect(await store.loadSettings()).toEqual({ ok: true, data: defaultSettings() });
+    expect(await store.saveSettings(defaultSettings())).toEqual({ ok: true, data: null });
+    expect(JSON.parse(await readFile(join(dir, 'settings.json'), 'utf8'))).toEqual(
+      defaultSettings(),
+    );
+  });
+
+  it('upgrades a version 1 file without moving it aside', async () => {
+    await writeFile(join(dir, 'settings.json'), '{"version":1}');
+    expect(await createStorage(dir).loadSettings()).toEqual({ ok: true, data: defaultSettings() });
+    expect(await readdir(dir)).toEqual(['settings.json']);
   });
 
   it('rejects a malformed payload', async () => {
