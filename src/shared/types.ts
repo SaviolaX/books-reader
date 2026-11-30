@@ -29,10 +29,36 @@ export interface TocItem {
   subitems: TocItem[];
 }
 
-/** Everything stored for one book (`userData/books/<bookId>.json`). Bookmarks and notes join later. */
+/** A saved position the reader can jump back to. */
+export interface Bookmark {
+  /** Unique within a book; never shown. */
+  id: string;
+  location: Location;
+  /** Shown in the list; by default the section and progress at the moment it was added. */
+  label: string;
+  /** Milliseconds since the epoch. */
+  createdAt: number;
+}
+
+/** The note of one contents entry (one note per entry). */
+export interface Note {
+  /** Id of the contents entry (see TocItem). */
+  tocId: string;
+  /** The entry's title when the note was saved; used if the entry no longer exists. */
+  label: string;
+  text: string;
+  /** Milliseconds since the epoch. */
+  updatedAt: number;
+}
+
+/** Everything stored for one book (`userData/books/<bookId>.json`). */
 export interface BookData {
-  version: 1;
+  version: 3;
   position: Location | null;
+  /** Newest first. */
+  bookmarks: Bookmark[];
+  /** At most one per contents entry; order is not meaningful (the UI sorts by contents). */
+  notes: Note[];
 }
 
 /** App settings (`userData/settings.json`). */

@@ -5,6 +5,8 @@ import type { TocItem } from '@shared/types';
 interface Props {
   items: readonly TocItem[];
   currentId: string | null;
+  /** Ids of entries that have a note; they get a marker. */
+  markedIds?: ReadonlySet<string>;
   /** Called only for a click by the user, never for the automatic highlight. */
   onSelect: (id: string) => void;
 }
@@ -14,7 +16,7 @@ interface Seen {
   id: string | null;
 }
 
-export function TocPanel({ items, currentId, onSelect }: Props) {
+export function TocPanel({ items, currentId, markedIds, onSelect }: Props) {
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [seen, setSeen] = useState<Seen>({ items, id: null });
   const currentRef = useRef<HTMLButtonElement>(null);
@@ -78,6 +80,16 @@ export function TocPanel({ items, currentId, onSelect }: Props) {
                 >
                   {item.label || '(untitled)'}
                 </button>
+                {markedIds?.has(item.id) === true && (
+                  <span
+                    className="toc-note-mark"
+                    role="img"
+                    aria-label="Has a note"
+                    title="Has a note"
+                  >
+                    ✎
+                  </span>
+                )}
               </div>
               {hasChildren && isOpen && renderItems(item.subitems)}
             </li>

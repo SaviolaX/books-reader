@@ -26,8 +26,17 @@ describe('book data', () => {
   it('round-trips a position, one file per book', async () => {
     const store = createStorage(dir);
     const data: BookData = {
-      version: 1,
+      version: 3,
       position: { kind: 'cfi', cfi: 'epubcfi(/6/4!/4/2/1:0)' },
+      notes: [{ tocId: '3', label: 'Chapter 2', text: 'A note', updatedAt: 1_700_000_000_000 }],
+      bookmarks: [
+        {
+          id: 'b1',
+          location: { kind: 'pdf', page: 3, fraction: 0.5 },
+          label: 'Chapter 2',
+          createdAt: 1_700_000_000_000,
+        },
+      ],
     };
     expect(await store.saveBookData(id, data)).toEqual({ ok: true, data: null });
     expect(await store.loadBookData(id)).toEqual({ ok: true, data });
@@ -50,8 +59,8 @@ describe('book data', () => {
   it.each([
     null,
     'x',
-    { version: 2, position: null },
-    { version: 1, position: { kind: 'cfi', cfi: 'nope' } },
+    { version: 4, position: null },
+    { version: 3, position: { kind: 'cfi', cfi: 'nope' } },
   ])('rejects the payload %j', async (payload) => {
     const r = await createStorage(dir).saveBookData(id, payload);
     expect(r).toMatchObject({ ok: false, code: 'INVALID_REQUEST' });

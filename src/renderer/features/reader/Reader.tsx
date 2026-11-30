@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { resolveAppearance } from '@shared/pure/appearance';
 import { computeBookId } from '@shared/pure/book-id';
+import {
+  addBookmark,
+  defaultBookmarkLabel,
+  removeBookmark,
+  type AddFailure,
+} from '@shared/pure/bookmarks';
 import { getSupportedExtension } from '@shared/pure/formats';
 import {
   emptyHistory,
@@ -12,16 +18,29 @@ import {
   type NavHistory,
 } from '@shared/pure/history';
 import { findTocItem } from '@shared/pure/toc';
-import type { BookData, Location, Settings, TocItem } from '@shared/types';
+import { removeNote, upsertNote, type NoteFailure } from '@shared/pure/notes';
+import type { BookData, Bookmark, Location, Note, Settings, TocItem } from '@shared/types';
 import { EngineError, createBookView } from '@renderer/engine/registry';
 import type { BookInfo, BookView } from '@renderer/engine/BookView';
 import { AppearancePanel } from '../appearance/AppearancePanel';
+import { BookmarksPanel } from '../bookmarks/BookmarksPanel';
+import { NotesPanel } from '../notes/NotesPanel';
 import { TocPanel } from '../contents/TocPanel';
 import { SearchBar } from '../search/SearchBar';
 import { loadBookData, saveBookData } from './book-storage';
 import { loadSettings, saveSettings } from './settings-storage';
 
 const SAVE_DELAY_MS = 1000;
+
+const NOTE_MESSAGES: Record<NoteFailure, string> = {
+  TOO_MANY: 'Too many notes. Delete one first.',
+  INVALID: 'This section cannot hold a note.',
+};
+
+const BOOKMARK_MESSAGES: Record<AddFailure, string> = {
+  EXISTS: 'There is already a bookmark here.',
+  TOO_MANY: 'Too many bookmarks. Delete one first.',
+};
 
 type Status =
   { kind: 'loading' } | { kind: 'ready'; info: BookInfo } | { kind: 'error'; message: string };
@@ -54,6 +73,11 @@ export function Reader({ file, onClose }: Props) {
   const [view, setView] = useState<BookView | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [findToken, setFindToken] = useState(0);
+  // Same object as `session.book` inside the effect, so position saves and bookmark saves agree.
+  const bookRef = useRef<{ id: string; data: BookData } | null>(null);
+  const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
+  const [sideTab, setSideTab] = useState<'contents' | 'bookmarks' | 'notes'>('contents');
+  const [notes, setNotes] = useState<Note[]>([]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -122,6 +146,9 @@ export function Reader({ file, onClose }: Props) {
         const data = await loadBookData(id);
         if (isCancelled()) return;
         session.book = { id, data };
+        bookRef.current = session.book;
+        setBookmarks(data.bookmarks);
+        setNotes(data.notes);
         view.on('relocate', (e) => {
           locationRef.current = e.location;
           if (jumpingRef.current) {
@@ -153,6 +180,7 @@ export function Reader({ file, onClose }: Props) {
       window.removeEventListener('beforeunload', flush);
       flush();
       viewRef.current = null;
+      bookRef.current = null;
       setView(null);
       session.view?.destroy();
     };
@@ -224,6 +252,71 @@ export function Reader({ file, onClose }: Props) {
 
   const section = currentId === null ? null : (findTocItem(toc, currentId)?.label.trim() ?? null);
 
+  /** Bookmarks are saved at once (the position is debounced). */
+  const commitBookmarks = (next: Bookmark[]): void => {
+    const book = bookRef.current;
+    if (!book) return;
+    book.data = { ...book.data, bookmarks: next };
+    setBookmarks(next);
+    void saveBookData(book.id, book.data);
+  };
+
+  /** Returns a message to show when nothing was added, otherwise `null`. */
+  function addBookmarkHere(): string | null {
+    const book = bookRef.current;
+    const location = locationRef.current;
+    if (!book || location === null) return 'Nothing to bookmark yet.';
+    const result = addBookmark(book.data.bookmarks, {
+      id: crypto.randomUUID(),
+      location,
+      label: defaultBookmarkLabel(location, section, fraction),
+      now: Date.now(),
+    });
+    if (!result.ok) return BOOKMARK_MESSAGES[result.reason];
+    commitBookmarks(result.bookmarks);
+    return null;
+  }
+
+  const noteIds = new Set(notes.map((n) => n.tocId));
+
+  /** Notes are saved at once, like bookmarks. */
+  const commitNotes = (next: Note[]): void => {
+    const book = bookRef.current;
+    if (!book) return;
+    book.data = { ...book.data, notes: next };
+    setNotes(next);
+    void saveBookData(book.id, book.data);
+  };
+
+  /** Saves the note of one contents entry (blank text deletes it); returns a message on failure. */
+  function saveNote(tocId: string, label: string, text: string): string | null {
+    const book = bookRef.current;
+    if (!book) return 'Nothing to save yet.';
+    const result = upsertNote(book.data.notes, { tocId, label, text, now: Date.now() });
+    if (!result.ok) return NOTE_MESSAGES[result.reason];
+    commitNotes(result.notes);
+    return null;
+  }
+
+  function deleteNote(tocId: string): void {
+    const book = bookRef.current;
+    if (book) commitNotes(removeNote(book.data.notes, tocId));
+  }
+
+  function openNote(tocId: string): void {
+    void jumpTo((v) => v.goToTocItem(tocId));
+  }
+
+  function deleteBookmark(id: string): void {
+    const book = bookRef.current;
+    if (book) commitBookmarks(removeBookmark(book.data.bookmarks, id));
+  }
+
+  function openBookmark(id: string): void {
+    const bookmark = bookmarks.find((b) => b.id === id);
+    if (bookmark) void jumpTo((v) => v.goTo(bookmark.location));
+  }
+
   return (
     <div className="reader" style={chromeStyle}>
       <header className="reader-bar">
@@ -286,13 +379,68 @@ export function Reader({ file, onClose }: Props) {
       ) : (
         <div className="reader-body">
           <aside className="reader-toc">
-            <TocPanel
-              items={toc}
-              currentId={currentId}
-              onSelect={(id) => {
-                void jumpTo((view) => view.goToTocItem(id));
-              }}
-            />
+            <div className="side-tabs" role="tablist" aria-label="Side panel">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sideTab === 'contents'}
+                onClick={() => {
+                  setSideTab('contents');
+                }}
+              >
+                Contents
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sideTab === 'bookmarks'}
+                onClick={() => {
+                  setSideTab('bookmarks');
+                }}
+              >
+                Bookmarks
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sideTab === 'notes'}
+                onClick={() => {
+                  setSideTab('notes');
+                }}
+              >
+                Notes
+              </button>
+            </div>
+            <div role="tabpanel" hidden={sideTab !== 'contents'}>
+              <TocPanel
+                items={toc}
+                markedIds={noteIds}
+                currentId={currentId}
+                onSelect={(id) => {
+                  void jumpTo((view) => view.goToTocItem(id));
+                }}
+              />
+            </div>
+            <div role="tabpanel" hidden={sideTab !== 'notes'}>
+              <NotesPanel
+                notes={notes}
+                toc={toc}
+                current={currentId === null ? null : { id: currentId, label: section ?? '' }}
+                bookTitle={status.kind === 'ready' ? status.info.title : file.name}
+                onSave={saveNote}
+                onDelete={deleteNote}
+                onOpen={openNote}
+              />
+            </div>
+            <div role="tabpanel" hidden={sideTab !== 'bookmarks'}>
+              <BookmarksPanel
+                bookmarks={bookmarks}
+                canAdd={view !== null}
+                onAdd={addBookmarkHere}
+                onSelect={openBookmark}
+                onDelete={deleteBookmark}
+              />
+            </div>
           </aside>
           <div className="reader-view" ref={hostRef} />
         </div>

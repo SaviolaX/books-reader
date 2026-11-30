@@ -377,3 +377,175 @@ body,
   white-space: nowrap;
   opacity: 0.85;
 }
+
+/* Task 7c: side panel tabs and bookmarks */
+.side-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.4rem;
+  background: var(--ebr-bg, Canvas);
+}
+
+.side-tabs button {
+  flex: 1;
+}
+
+.side-tabs button[aria-selected='true'] {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  font-weight: 600;
+}
+
+.bookmark-add {
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+
+.bookmark-message {
+  margin: 0 0 0.5rem;
+  opacity: 0.85;
+}
+
+.reader-toc .bookmark-list {
+  padding-left: 0;
+}
+
+.bookmark-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.25rem;
+  margin-bottom: 0.2rem;
+}
+
+.bookmark-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.2rem 0.4rem;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bookmark-link:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.bookmark-link small {
+  opacity: 0.65;
+}
+
+.bookmark-delete {
+  flex: none;
+  width: 1.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* Task 7d: notes */
+.side-tabs button {
+  min-width: 0;
+  padding-inline: 0.3rem;
+}
+
+.toc-note-mark {
+  flex: none;
+  padding-left: 0.2rem;
+  font-size: 0.8em;
+  opacity: 0.7;
+}
+
+.note-add {
+  width: 100%;
+  margin-bottom: 0.5rem;
+}
+
+.note-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.6rem;
+}
+
+.note-editor-title {
+  font-weight: 600;
+}
+
+.note-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 8rem;
+  resize: vertical;
+  padding: 0.3rem 0.4rem;
+  color: inherit;
+  font: inherit;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 4px;
+}
+
+.reader-toc .note-list {
+  padding-left: 0;
+}
+
+.note-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.15rem;
+  margin-bottom: 0.2rem;
+}
+
+.note-link {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.2rem 0.4rem;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.note-link:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.note-link small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+.note-edit,
+.note-delete {
+  flex: none;
+  width: 1.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.note-export {
+  margin-top: 0.6rem;
+}

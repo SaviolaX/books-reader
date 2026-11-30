@@ -16,6 +16,12 @@ Windows desktop e-book reader (EPUB, FB2, PDF) built with Electron, TypeScript a
   (Positions saved by the earlier temporary storage are not carried over.)
 - Scrolling past the end or start of a section continues into the next or previous one.
 - Back / Forward buttons return you to where you were before a contents jump.
+- Bookmarks: the **Bookmarks** tab next to Contents adds a bookmark at your current position (named
+  after the section and progress), jumps to it with a click (Back returns you), and deletes it with
+  ×. They are stored with the book's other data.
+- Notes: the **Notes** tab keeps one note per contents entry (the section you are in). Entries with a
+  note get a ✎ in the contents. Notes can be edited, deleted, jumped to, and exported as Markdown
+  (copy, or save a `.md` file).
 - Scripts inside books never run.
 - Themes: nine built-in, your own (name and two colors), and sharing through `EBR1:` codes.
   Text settings: font, size, line height, text width. Changes show at once and are remembered.
@@ -25,7 +31,7 @@ Windows desktop e-book reader (EPUB, FB2, PDF) built with Electron, TypeScript a
   selection, position remembered. Pages are recolored to the theme (switchable in the Aa panel);
   zoom presets there, or Ctrl + mouse wheel.
 
-Not done yet: bookmarks, notes, search, library, real-book FB2 validation, PDF search.
+Not done yet: search, library, real-book FB2 validation, PDF search.
 
 ## Development
 
