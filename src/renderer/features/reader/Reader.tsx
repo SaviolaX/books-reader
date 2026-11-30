@@ -18,13 +18,14 @@ import {
   type NavHistory,
 } from '@shared/pure/history';
 import { findTocItem } from '@shared/pure/toc';
-import { removeNote, upsertNote, type NoteFailure } from '@shared/pure/notes';
+import { emptyMenuState, type MenuCommand } from '@shared/pure/menu';
+import { getNote, orderNotes, removeNote, upsertNote, type NoteFailure } from '@shared/pure/notes';
 import type { BookData, Bookmark, Location, Note, Settings, TocItem } from '@shared/types';
 import { EngineError, createBookView } from '@renderer/engine/registry';
 import type { BookInfo, BookView } from '@renderer/engine/BookView';
 import { AppearancePanel } from '../appearance/AppearancePanel';
-import { BookmarksPanel } from '../bookmarks/BookmarksPanel';
-import { NotesPanel } from '../notes/NotesPanel';
+import { copyNotesMarkdown, saveNotesFile } from '../notes/export';
+import { NoteDialog } from '../notes/NoteDialog';
 import { TocPanel } from '../contents/TocPanel';
 import { SearchBar } from '../search/SearchBar';
 import { loadBookData, saveBookData } from './book-storage';
@@ -76,7 +77,10 @@ export function Reader({ file, onClose }: Props) {
   // Same object as `session.book` inside the effect, so position saves and bookmark saves agree.
   const bookRef = useRef<{ id: string; data: BookData } | null>(null);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
-  const [sideTab, setSideTab] = useState<'contents' | 'bookmarks' | 'notes'>('contents');
+  // The note being edited (a dialog over the book), and a short message for the status bar.
+  const [noteEditor, setNoteEditor] = useState<{ tocId: string; label: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [notes, setNotes] = useState<Note[]>([]);
 
   useEffect(() => {
@@ -307,6 +311,86 @@ export function Reader({ file, onClose }: Props) {
     void jumpTo((v) => v.goToTocItem(tocId));
   }
 
+  function flash(message: string): void {
+    setNotice(message);
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => {
+      setNotice(null);
+    }, 3000);
+  }
+
+  const bookTitle = status.kind === 'ready' ? status.info.title : file.name;
+
+  function editNoteHere(): void {
+    if (currentId === null) {
+      flash('No contents entry here, so there is nowhere to attach a note.');
+      return;
+    }
+    setNoteEditor((open) => open ?? { tocId: currentId, label: section ?? '' });
+  }
+
+  function handleMenuCommand(command: MenuCommand): void {
+    switch (command.kind) {
+      case 'add-bookmark':
+        flash(addBookmarkHere() ?? 'Bookmark added.');
+        break;
+      case 'open-bookmark':
+        openBookmark(command.id);
+        break;
+      case 'delete-bookmark':
+        deleteBookmark(command.id);
+        break;
+      case 'edit-note':
+        editNoteHere();
+        break;
+      case 'open-note':
+        openNote(command.id);
+        break;
+      case 'delete-note':
+        if (window.confirm('Delete this note?')) deleteNote(command.id);
+        break;
+      case 'copy-notes':
+        void copyNotesMarkdown(bookTitle, toc, notes).then((ok) => {
+          flash(ok ? 'Notes copied as Markdown.' : 'Could not copy.');
+        });
+        break;
+      case 'save-notes':
+        saveNotesFile(bookTitle, toc, notes);
+        break;
+    }
+  }
+
+  // The menu always calls the latest handler (it reads the current notes, section, ...).
+  const menuHandlerRef = useRef<(command: MenuCommand) => void>(() => undefined);
+  useEffect(() => {
+    menuHandlerRef.current = handleMenuCommand;
+  });
+  useEffect(
+    () =>
+      window.ebr.onMenuCommand((command) => {
+        menuHandlerRef.current(command);
+      }),
+    [],
+  );
+
+  // Keep the native Bookmarks and Notes menus in step with this book.
+  useEffect(() => {
+    window.ebr.setMenuState({
+      bookOpen: view !== null,
+      bookmarks: bookmarks.map((b) => ({ id: b.id, label: b.label })),
+      notes: orderNotes(toc, notes).map((row) => ({ id: row.note.tocId, label: row.label })),
+    });
+  }, [view, bookmarks, toc, notes]);
+
+  // Leaving the reader empties those menus again.
+  useEffect(
+    () => () => {
+      window.ebr.setMenuState(emptyMenuState());
+      clearTimeout(noticeTimer.current);
+    },
+    [],
+  );
+
   function deleteBookmark(id: string): void {
     const book = bookRef.current;
     if (book) commitBookmarks(removeBookmark(book.data.bookmarks, id));
@@ -379,68 +463,14 @@ export function Reader({ file, onClose }: Props) {
       ) : (
         <div className="reader-body">
           <aside className="reader-toc">
-            <div className="side-tabs" role="tablist" aria-label="Side panel">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sideTab === 'contents'}
-                onClick={() => {
-                  setSideTab('contents');
-                }}
-              >
-                Contents
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sideTab === 'bookmarks'}
-                onClick={() => {
-                  setSideTab('bookmarks');
-                }}
-              >
-                Bookmarks
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sideTab === 'notes'}
-                onClick={() => {
-                  setSideTab('notes');
-                }}
-              >
-                Notes
-              </button>
-            </div>
-            <div role="tabpanel" hidden={sideTab !== 'contents'}>
-              <TocPanel
-                items={toc}
-                markedIds={noteIds}
-                currentId={currentId}
-                onSelect={(id) => {
-                  void jumpTo((view) => view.goToTocItem(id));
-                }}
-              />
-            </div>
-            <div role="tabpanel" hidden={sideTab !== 'notes'}>
-              <NotesPanel
-                notes={notes}
-                toc={toc}
-                current={currentId === null ? null : { id: currentId, label: section ?? '' }}
-                bookTitle={status.kind === 'ready' ? status.info.title : file.name}
-                onSave={saveNote}
-                onDelete={deleteNote}
-                onOpen={openNote}
-              />
-            </div>
-            <div role="tabpanel" hidden={sideTab !== 'bookmarks'}>
-              <BookmarksPanel
-                bookmarks={bookmarks}
-                canAdd={view !== null}
-                onAdd={addBookmarkHere}
-                onSelect={openBookmark}
-                onDelete={deleteBookmark}
-              />
-            </div>
+            <TocPanel
+              items={toc}
+              markedIds={noteIds}
+              currentId={currentId}
+              onSelect={(id) => {
+                void jumpTo((view) => view.goToTocItem(id));
+              }}
+            />
           </aside>
           <div className="reader-view" ref={hostRef} />
         </div>
@@ -457,8 +487,26 @@ export function Reader({ file, onClose }: Props) {
         />
       )}
 
+      {noteEditor !== null && (
+        <NoteDialog
+          key={noteEditor.tocId}
+          label={noteEditor.label}
+          initialText={getNote(notes, noteEditor.tocId)?.text ?? ''}
+          onSave={(text) => {
+            const problem = saveNote(noteEditor.tocId, noteEditor.label, text);
+            if (problem !== null) flash(problem);
+          }}
+          onClose={() => {
+            setNoteEditor(null);
+          }}
+        />
+      )}
+
       <footer className="reader-status">
         <span>{section ?? ''}</span>
+        <span className="reader-notice" role="status">
+          {notice ?? ''}
+        </span>
         <span>{status.kind === 'ready' ? `${String(Math.round(fraction * 100))}%` : ''}</span>
       </footer>
     </div>

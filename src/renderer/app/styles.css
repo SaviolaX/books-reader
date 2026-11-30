@@ -549,3 +549,60 @@ body,
 .note-export {
   margin-top: 0.6rem;
 }
+
+/* Task 7f: note dialog and status-bar message */
+.reader-notice {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  opacity: 0.85;
+}
+
+.note-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(0 0 0 / 0.45);
+}
+
+.note-dialog {
+  box-sizing: border-box;
+  width: min(40rem, 92vw);
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.9rem;
+  background: var(--ebr-bg, Canvas);
+  color: var(--ebr-fg, CanvasText);
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+}
+
+.note-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.note-dialog textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 14rem;
+  flex: 1;
+  resize: vertical;
+  padding: 0.4rem 0.5rem;
+  color: inherit;
+  font: inherit;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 4px;
+}

@@ -1,3 +1,4 @@
+import type { MenuCommand, MenuState } from './pure/menu';
 import type { BookData, OpenedBook, Result, Settings } from './types';
 
 /** Single source of truth for IPC channel names and payload types. */
@@ -7,6 +8,8 @@ export const IPC = {
   saveBookData: 'storage:save-book-data',
   loadSettings: 'storage:load-settings',
   saveSettings: 'storage:save-settings',
+  setMenuState: 'menu:set-state',
+  menuCommand: 'menu:command',
 } as const;
 
 /** The only API the preload script exposes to the renderer (as `window.ebr`). */
@@ -18,4 +21,8 @@ export interface EbrApi {
   saveBookData(id: string, data: BookData): Promise<Result<null>>;
   loadSettings(): Promise<Result<Settings>>;
   saveSettings(settings: Settings): Promise<Result<null>>;
+  /** Tells main what the Bookmarks and Notes menus should list. */
+  setMenuState(state: MenuState): void;
+  /** A click on one of those menu items. Returns a function that stops listening. */
+  onMenuCommand(handler: (command: MenuCommand) => void): () => void;
 }
