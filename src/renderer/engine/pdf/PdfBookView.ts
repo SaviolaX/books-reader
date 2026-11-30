@@ -12,6 +12,15 @@ import {
   type PageSlot,
 } from '@shared/pure/pdf-layout';
 import { recolorMap } from '@shared/pure/pdf-recolor';
+import {
+  buildPageText,
+  findMatches,
+  makeExcerpt,
+  searchItemsFromContent,
+  topAtOffset,
+  type Excerpt,
+  type PageText,
+} from '@shared/pure/pdf-search';
 import { PDF_ZOOM_RANGE, clampZoom } from '@shared/pure/pdf-settings';
 import { buildPageToc, currentTocId, destTopY, fractionFromTop } from '@shared/pure/pdf-toc';
 import type { Appearance, Location, TocItem } from '@shared/types';
@@ -55,6 +64,17 @@ interface TocTarget {
   top: number | null;
 }
 
+/** One search result: where it is and the text around it. */
+export interface PdfSearchHit {
+  location: Location;
+  excerpt: Excerpt;
+}
+
+interface CachedText extends PageText {
+  /** The page's `view` box, to turn a PDF-space y into a fraction of the page. */
+  view: number[];
+}
+
 let filterCounter = 0;
 let workerReady = false;
 
@@ -93,6 +113,7 @@ export class PdfBookView implements BookView {
   private tocItems: TocItem[] = [];
   private tocEntries: { id: string; page: number }[] = [];
   private tocTargets = new Map<string, TocTarget>();
+  private readonly texts = new Map<number, CachedText>();
   private appearance: Appearance | null = null;
   private recolor = true;
   /** Last zoom taken from the settings (`null` = fit width); `undefined` before the first one. */
@@ -267,6 +288,49 @@ export class PdfBookView implements BookView {
     return this.recolor ? `url(#${this.filterId})` : '';
   }
 
+  /**
+   * Finds `query` page by page, in reading order, and yields each hit as soon as it is found.
+   * Stop iterating to cancel. Scanned PDFs have no text, so they have no hits. Not part of
+   * `BookView` yet: task 7 lifts it into the shared interface together with the EPUB search.
+   */
+  async *search(query: string, options: { matchCase: boolean }): AsyncGenerator<PdfSearchHit> {
+    const doc = this.doc;
+    if (!doc) return;
+    for (let index = 0; index < this.pageCount; index++) {
+      if (this.destroyed) return;
+      const page = await this.pageText(doc, index);
+      if (!page) continue;
+      for (const match of findMatches(page.text, query, options.matchCase)) {
+        const top = topAtOffset(page.spans, match.start);
+        yield {
+          location: { kind: 'pdf', page: index + 1, fraction: fractionFromTop(top, page.view) },
+          excerpt: makeExcerpt(page.text, match),
+        };
+      }
+    }
+  }
+
+  /** Text of one page, extracted once and kept. `null` if pdf.js could not read the page. */
+  private async pageText(doc: PDFDocumentProxy, index: number): Promise<CachedText | null> {
+    const cached = this.texts.get(index);
+    if (cached) return cached;
+    try {
+      const page = await doc.getPage(index + 1);
+      const content = await page.getTextContent();
+      const built = {
+        ...buildPageText(searchItemsFromContent(content.items)),
+        view: [...page.view],
+      };
+      // A page on screen shares this proxy; releasing it would break its render.
+      if (!this.views.has(index)) page.cleanup();
+      this.texts.set(index, built);
+      return built;
+    } catch (error) {
+      console.warn(`Could not read the text of page ${String(index + 1)}`, error);
+      return null;
+    }
+  }
+
   on<K extends keyof BookViewEvents>(event: K, handler: Handler<K>): () => void {
     const set = this.handlers[event];
     set.add(handler);
@@ -282,6 +346,7 @@ export class PdfBookView implements BookView {
     clearTimeout(this.zoomTimer);
     this.handlers.relocate.clear();
     this.handlers.zoom.clear();
+    this.texts.clear();
     this.resizeObserver.disconnect();
     for (const view of [...this.views.values()]) this.dropView(view);
     this.scroller.remove();

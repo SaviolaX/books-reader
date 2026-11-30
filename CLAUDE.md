@@ -205,7 +205,7 @@ Goal: "I'm comfortable giving this to a stranger". Do tasks top to bottom unless
 ### Phase 2: All three formats
 
 - [x] **5. FB2.** `.fb2`, `.fb2.zip`, `.fbz` through foliate-js. Check contents, footnotes, images, cover, notes on real books; report failures.
-- [ ] **6. PDF.** `PdfBookView`: virtualized pages, zoom, recolor, outline, positions, text layer, search, cover. Worker, fonts, cMaps working in the packaged build.
+- [x] **6. PDF.** `PdfBookView`: virtualized pages, zoom, recolor, outline, positions, text layer, search, cover. Worker, fonts, cMaps working in the packaged build.
 - [ ] **7. Reading features on the shared interface.** Back/Forward, bookmarks, notes (window, Markdown export, contents markers), search bar (Ctrl+F, wrap, match case), status-bar progress, link window, image viewer.
 - [ ] **8. Large-book performance.** Measure open time and memory on a big EPUB, an image-heavy book, a 1000-page PDF. Decide IPC bytes vs custom protocol. Keep task 7 working.
 
