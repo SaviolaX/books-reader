@@ -2,6 +2,15 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { resolveAppearance } from '@shared/pure/appearance';
 import { computeBookId } from '@shared/pure/book-id';
 import { getSupportedExtension } from '@shared/pure/formats';
+import {
+  emptyHistory,
+  goBack,
+  goForward,
+  remember,
+  settle,
+  type HistoryStep,
+  type NavHistory,
+} from '@shared/pure/history';
 import { findTocItem } from '@shared/pure/toc';
 import type { BookData, Location, Settings, TocItem } from '@shared/types';
 import { EngineError, createBookView } from '@renderer/engine/registry';
@@ -36,6 +45,11 @@ export function Reader({ file, onClose }: Props) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const settingsRef = useRef<Settings | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [nav, setNav] = useState<NavHistory>(emptyHistory());
+  const navRef = useRef<NavHistory>(emptyHistory());
+  const locationRef = useRef<Location | null>(null);
+  // True while a jump (contents click, ...) is in flight: its first relocate decides "same spot".
+  const jumpingRef = useRef(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -100,6 +114,12 @@ export function Reader({ file, onClose }: Props) {
         if (isCancelled()) return;
         session.book = { id, data };
         view.on('relocate', (e) => {
+          locationRef.current = e.location;
+          if (jumpingRef.current) {
+            jumpingRef.current = false;
+            navRef.current = settle(navRef.current, e.location);
+            setNav(navRef.current);
+          }
           setFraction(e.fraction);
           setCurrentId(e.tocItemId);
           if (!session.saving) return;
@@ -127,6 +147,37 @@ export function Reader({ file, onClose }: Props) {
     };
   }, [file]);
 
+  const commitNav = (next: NavHistory): void => {
+    navRef.current = next;
+    setNav(next);
+  };
+
+  /** Any jump that should be undoable: remember where we are, then go. */
+  async function jumpTo(go: (view: BookView) => Promise<void>): Promise<void> {
+    const view = viewRef.current;
+    if (!view) return;
+    commitNav(remember(navRef.current, locationRef.current));
+    jumpingRef.current = true;
+    try {
+      await go(view);
+    } finally {
+      jumpingRef.current = false;
+    }
+  }
+
+  async function travel(direction: 'back' | 'forward'): Promise<void> {
+    const view = viewRef.current;
+    const current = locationRef.current;
+    if (!view || current === null) return;
+    const step: HistoryStep | null = (direction === 'back' ? goBack : goForward)(
+      navRef.current,
+      current,
+    );
+    if (step === null) return;
+    commitNav(step.history);
+    await view.goTo(step.target);
+  }
+
   // Live preview: restyle the open book at once, then store the settings.
   const changeSettings = (next: Settings): void => {
     settingsRef.current = next;
@@ -146,6 +197,28 @@ export function Reader({ file, onClose }: Props) {
       <header className="reader-bar">
         <button type="button" onClick={onClose}>
           ← Library
+        </button>
+        <button
+          type="button"
+          aria-label="Back"
+          title="Back to the previous position"
+          disabled={nav.back.length === 0}
+          onClick={() => {
+            void travel('back');
+          }}
+        >
+          ◀
+        </button>
+        <button
+          type="button"
+          aria-label="Forward"
+          title="Forward"
+          disabled={nav.forward.length === 0}
+          onClick={() => {
+            void travel('forward');
+          }}
+        >
+          ▶
         </button>
         <span className="reader-title">
           {status.kind === 'ready' ? status.info.title : file.name}
@@ -185,7 +258,7 @@ export function Reader({ file, onClose }: Props) {
               items={toc}
               currentId={currentId}
               onSelect={(id) => {
-                void viewRef.current?.goToTocItem(id);
+                void jumpTo((view) => view.goToTocItem(id));
               }}
             />
           </aside>
