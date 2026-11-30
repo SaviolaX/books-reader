@@ -1,3 +1,4 @@
+import type { Excerpt } from '@shared/pure/pdf-search';
 import type { Appearance, Location, TocItem } from '@shared/types';
 
 export interface BookInfo {
@@ -18,10 +19,25 @@ export interface ZoomEvent {
   zoom: number | null;
 }
 
+export interface SearchOptions {
+  matchCase: boolean;
+}
+
+/** One search result: where it is and the text around it. */
+export interface SearchHit {
+  location: Location;
+  excerpt: Excerpt;
+}
+
+/** Nothing to carry: the event only says "the user wants to search". */
+export type FindEvent = Record<string, never>;
+
 export interface BookViewEvents {
   relocate: RelocateEvent;
   /** The reader changed the zoom itself (for example Ctrl+wheel); reported once it settles. */
   zoom: ZoomEvent;
+  /** Ctrl+F was pressed inside the book itself (a separate document the window never sees). */
+  find: FindEvent;
 }
 
 /**
@@ -37,6 +53,13 @@ export interface BookView {
   next(): Promise<void>;
   prev(): Promise<void>;
   toc(): TocItem[];
+  /**
+   * Finds `query` in reading order and yields each hit as soon as it is found. Stop iterating
+   * to cancel. Hits are not guaranteed to be drawn on the page; use `clearSearch` to remove marks.
+   */
+  search(query: string, options: SearchOptions): AsyncGenerator<SearchHit>;
+  /** Removes whatever the last search drew on the page. */
+  clearSearch(): void;
   /** A small image of the cover, or `null` when the book has none. Never rejects. */
   getCover(): Promise<Blob | null>;
   /** Applies theme and text settings; may be called before `open` and again at any time. */

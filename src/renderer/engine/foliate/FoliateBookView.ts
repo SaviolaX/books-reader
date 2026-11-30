@@ -3,7 +3,14 @@ import { buildBookCss } from '@shared/pure/book-css';
 import { canonicalizeSupportedExtension } from '@shared/pure/formats';
 import { createEdgeGate, type EdgeState } from '@shared/pure/section-scroll';
 import type { Appearance, Location, TocItem } from '@shared/types';
-import type { BookInfo, BookView, BookViewEvents, RelocateEvent } from '../BookView';
+import type {
+  BookInfo,
+  BookView,
+  BookViewEvents,
+  RelocateEvent,
+  SearchHit,
+  SearchOptions,
+} from '../BookView';
 
 // Minimal shapes of the untyped foliate-js objects we touch. Verified against the vendored commit.
 interface FoliateTocItem {
@@ -35,6 +42,13 @@ interface FoliateRelocateDetail {
   tocItem?: FoliateTocItem | null;
 }
 
+interface FoliateSearchOptions {
+  query: string;
+  matchCase: boolean;
+  matchDiacritics: boolean;
+  matchWholeWords: boolean;
+}
+
 interface FoliateViewElement extends HTMLElement {
   book: FoliateBook;
   renderer: FoliateRenderer;
@@ -45,6 +59,9 @@ interface FoliateViewElement extends HTMLElement {
   next(): Promise<void>;
   prev(): Promise<void>;
   close(): void;
+  /** Yields `{ progress }` per section, `{ index, subitems }` for hits, and `'done'`. */
+  search(options: FoliateSearchOptions): AsyncIterable<unknown>;
+  clearSearch(): void;
 }
 
 type Handler<K extends keyof BookViewEvents> = (e: BookViewEvents[K]) => void;
@@ -61,6 +78,16 @@ function plainText(value: unknown): string | null {
     return plainText(o['name'] ?? Object.values(o)[0]);
   }
   return null;
+}
+
+/** Reads one `{ cfi, excerpt }` entry of a foliate-js search result; `null` if malformed. */
+function hitFrom(item: unknown): SearchHit | null {
+  if (typeof item !== 'object' || item === null) return null;
+  const { cfi, excerpt } = item as { cfi?: unknown; excerpt?: unknown };
+  if (typeof cfi !== 'string' || typeof excerpt !== 'object' || excerpt === null) return null;
+  const { pre, match, post } = excerpt as Record<string, unknown>;
+  if (typeof pre !== 'string' || typeof match !== 'string' || typeof post !== 'string') return null;
+  return { location: { kind: 'cfi', cfi }, excerpt: { pre, match, post } };
 }
 
 function convertToc(items: FoliateTocItem[], hrefs: Map<string, string>): TocItem[] {
@@ -82,6 +109,7 @@ export class FoliateBookView implements BookView {
   private readonly handlers: { [K in keyof BookViewEvents]: Set<Handler<K>> } = {
     relocate: new Set(),
     zoom: new Set(),
+    find: new Set(),
   };
   private readonly edgeGate = createEdgeGate();
   private tocItems: TocItem[] = [];
@@ -103,6 +131,7 @@ export class FoliateBookView implements BookView {
     view.addEventListener('load', (e) => {
       const { doc } = (e as CustomEvent<{ doc: Document }>).detail;
       this.watchEdgeWheel(doc);
+      this.watchFindKey(doc);
     });
     this.watchEdgeWheel(view);
 
@@ -182,6 +211,34 @@ export class FoliateBookView implements BookView {
     renderer.setAttribute('max-inline-size', `${String(appearance.typography.textWidth)}px`);
   }
 
+  /**
+   * foliate-js reports hits section by section. Case is matched when asked; diacritics always
+   * (it keeps the fast code path and avoids Cyrillic letters like й matching и).
+   */
+  async *search(query: string, options: SearchOptions): AsyncGenerator<SearchHit> {
+    const results = this.view.search({
+      query,
+      matchCase: options.matchCase,
+      matchDiacritics: true,
+      matchWholeWords: false,
+    });
+    for await (const result of results) {
+      if (this.destroyed) return;
+      if (typeof result !== 'object' || result === null || !('subitems' in result)) continue;
+      const { subitems } = result;
+      if (!Array.isArray(subitems)) continue;
+      for (const item of subitems as unknown[]) {
+        const hit = hitFrom(item);
+        if (hit !== null) yield hit;
+      }
+    }
+  }
+
+  clearSearch(): void {
+    if (this.destroyed) return;
+    this.view.clearSearch();
+  }
+
   on<K extends keyof BookViewEvents>(event: K, handler: Handler<K>): () => void {
     const set = this.handlers[event];
     set.add(handler);
@@ -194,6 +251,7 @@ export class FoliateBookView implements BookView {
     if (this.destroyed) return;
     this.destroyed = true;
     this.handlers.relocate.clear();
+    this.handlers.find.clear();
     try {
       this.view.close();
     } catch {
@@ -211,6 +269,15 @@ export class FoliateBookView implements BookView {
       tocItemId: detail.tocItem ? String(detail.tocItem.id) : null,
     };
     for (const handler of this.handlers.relocate) handler(event);
+  }
+
+  /** Ctrl+F pressed inside a book page (a separate document; the window never sees it). */
+  private watchFindKey(doc: Document): void {
+    doc.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.code !== 'KeyF') return;
+      e.preventDefault();
+      for (const handler of this.handlers.find) handler({});
+    });
   }
 
   /** Wheel pushing against a section edge moves to the neighbouring section. */

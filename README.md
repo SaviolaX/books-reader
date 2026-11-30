@@ -15,6 +15,7 @@ Windows desktop e-book reader (EPUB, FB2, PDF) built with Electron, TypeScript a
   the file keeps it. It is stored in one small file per book in the app's user-data folder.
   (Positions saved by the earlier temporary storage are not carried over.)
 - Scrolling past the end or start of a section continues into the next or previous one.
+- Back / Forward buttons return you to where you were before a contents jump.
 - Scripts inside books never run.
 - Themes: nine built-in, your own (name and two colors), and sharing through `EBR1:` codes.
   Text settings: font, size, line height, text width. Changes show at once and are remembered.

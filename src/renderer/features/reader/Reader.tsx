@@ -17,6 +17,7 @@ import { EngineError, createBookView } from '@renderer/engine/registry';
 import type { BookInfo, BookView } from '@renderer/engine/BookView';
 import { AppearancePanel } from '../appearance/AppearancePanel';
 import { TocPanel } from '../contents/TocPanel';
+import { SearchBar } from '../search/SearchBar';
 import { loadBookData, saveBookData } from './book-storage';
 import { loadSettings, saveSettings } from './settings-storage';
 
@@ -50,6 +51,9 @@ export function Reader({ file, onClose }: Props) {
   const locationRef = useRef<Location | null>(null);
   // True while a jump (contents click, ...) is in flight: its first relocate decides "same spot".
   const jumpingRef = useRef(false);
+  const [view, setView] = useState<BookView | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [findToken, setFindToken] = useState(0);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -96,6 +100,11 @@ export function Reader({ file, onClose }: Props) {
         }
         session.view = view;
         viewRef.current = view;
+        // Ctrl+F pressed inside a book page arrives here; Ctrl+F in the window is handled below.
+        view.on('find', () => {
+          setSearchOpen(true);
+          setFindToken((t) => t + 1);
+        });
         const settings = await loadSettings();
         if (isCancelled()) return;
         view.applyAppearance(resolveAppearance(settings));
@@ -131,6 +140,7 @@ export function Reader({ file, onClose }: Props) {
         if (isCancelled()) return;
         setToc(view.toc());
         session.saving = true;
+        setView(view);
         setStatus({ kind: 'ready', info });
       } catch (e) {
         if (!isCancelled()) setStatus({ kind: 'error', message: messageOf(e) });
@@ -143,9 +153,31 @@ export function Reader({ file, onClose }: Props) {
       window.removeEventListener('beforeunload', flush);
       flush();
       viewRef.current = null;
+      setView(null);
       session.view?.destroy();
     };
   }, [file]);
+
+  // Ctrl+F in the app window (the layout-independent key code, so it also works on Cyrillic).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyF') {
+        e.preventDefault();
+        setSearchOpen(true);
+        setFindToken((t) => t + 1);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  /** One search session adds one Back entry: only its first hit is a remembered jump. */
+  async function showHit(location: Location, first: boolean): Promise<void> {
+    if (first) await jumpTo((v) => v.goTo(location));
+    else await viewRef.current?.goTo(location);
+  }
 
   const commitNav = (next: NavHistory): void => {
     navRef.current = next;
@@ -264,6 +296,17 @@ export function Reader({ file, onClose }: Props) {
           </aside>
           <div className="reader-view" ref={hostRef} />
         </div>
+      )}
+
+      {searchOpen && view !== null && (
+        <SearchBar
+          view={view}
+          focusToken={findToken}
+          onHit={showHit}
+          onClose={() => {
+            setSearchOpen(false);
+          }}
+        />
       )}
 
       <footer className="reader-status">

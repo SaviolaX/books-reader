@@ -354,3 +354,26 @@ body,
 .appearance-message {
   margin: 0.2rem 0 0;
 }
+
+/* Task 7b: find bar, between the book and the status bar */
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.search-bar input[type='text'] {
+  width: 16rem;
+}
+
+.search-status {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}

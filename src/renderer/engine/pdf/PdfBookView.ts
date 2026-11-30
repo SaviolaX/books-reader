@@ -18,13 +18,19 @@ import {
   makeExcerpt,
   searchItemsFromContent,
   topAtOffset,
-  type Excerpt,
   type PageText,
 } from '@shared/pure/pdf-search';
 import { PDF_ZOOM_RANGE, clampZoom } from '@shared/pure/pdf-settings';
 import { buildPageToc, currentTocId, destTopY, fractionFromTop } from '@shared/pure/pdf-toc';
 import type { Appearance, Location, TocItem } from '@shared/types';
-import type { BookInfo, BookView, BookViewEvents, RelocateEvent } from '../BookView';
+import type {
+  BookInfo,
+  BookView,
+  BookViewEvents,
+  RelocateEvent,
+  SearchHit,
+  SearchOptions,
+} from '../BookView';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Space around the stack of pages (px). */
@@ -64,12 +70,6 @@ interface TocTarget {
   top: number | null;
 }
 
-/** One search result: where it is and the text around it. */
-export interface PdfSearchHit {
-  location: Location;
-  excerpt: Excerpt;
-}
-
 interface CachedText extends PageText {
   /** The page's `view` box, to turn a PDF-space y into a fraction of the page. */
   view: number[];
@@ -99,6 +99,7 @@ export class PdfBookView implements BookView {
   private readonly handlers: { [K in keyof BookViewEvents]: Set<Handler<K>> } = {
     relocate: new Set(),
     zoom: new Set(),
+    find: new Set(),
   };
   private readonly views = new Map<number, PageView>();
   private readonly resizeObserver: ResizeObserver;
@@ -290,10 +291,9 @@ export class PdfBookView implements BookView {
 
   /**
    * Finds `query` page by page, in reading order, and yields each hit as soon as it is found.
-   * Stop iterating to cancel. Scanned PDFs have no text, so they have no hits. Not part of
-   * `BookView` yet: task 7 lifts it into the shared interface together with the EPUB search.
+   * Stop iterating to cancel. Scanned PDFs have no text, so they have no hits.
    */
-  async *search(query: string, options: { matchCase: boolean }): AsyncGenerator<PdfSearchHit> {
+  async *search(query: string, options: SearchOptions): AsyncGenerator<SearchHit> {
     const doc = this.doc;
     if (!doc) return;
     for (let index = 0; index < this.pageCount; index++) {
@@ -331,6 +331,11 @@ export class PdfBookView implements BookView {
     }
   }
 
+  /** PDF hits are not drawn on the page yet, so there is nothing to clear. */
+  clearSearch(): void {
+    // Intentionally empty.
+  }
+
   on<K extends keyof BookViewEvents>(event: K, handler: Handler<K>): () => void {
     const set = this.handlers[event];
     set.add(handler);
@@ -346,6 +351,7 @@ export class PdfBookView implements BookView {
     clearTimeout(this.zoomTimer);
     this.handlers.relocate.clear();
     this.handlers.zoom.clear();
+    this.handlers.find.clear();
     this.texts.clear();
     this.resizeObserver.disconnect();
     for (const view of [...this.views.values()]) this.dropView(view);
