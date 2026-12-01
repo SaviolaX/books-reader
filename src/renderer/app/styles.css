@@ -606,3 +606,39 @@ body,
   border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
   border-radius: 4px;
 }
+
+/* Task 7g: the note window */
+.note-window {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--ebr-bg, Canvas);
+  color: var(--ebr-fg, CanvasText);
+}
+
+.note-window header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.note-window header small {
+  opacity: 0.65;
+}
+
+.note-window textarea {
+  box-sizing: border-box;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  resize: none;
+  padding: 0.4rem 0.5rem;
+  color: inherit;
+  font: inherit;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 4px;
+}

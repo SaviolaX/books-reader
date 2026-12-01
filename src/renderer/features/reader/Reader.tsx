@@ -25,7 +25,6 @@ import { EngineError, createBookView } from '@renderer/engine/registry';
 import type { BookInfo, BookView } from '@renderer/engine/BookView';
 import { AppearancePanel } from '../appearance/AppearancePanel';
 import { copyNotesMarkdown, saveNotesFile } from '../notes/export';
-import { NoteDialog } from '../notes/NoteDialog';
 import { TocPanel } from '../contents/TocPanel';
 import { SearchBar } from '../search/SearchBar';
 import { loadBookData, saveBookData } from './book-storage';
@@ -77,8 +76,7 @@ export function Reader({ file, onClose }: Props) {
   // Same object as `session.book` inside the effect, so position saves and bookmark saves agree.
   const bookRef = useRef<{ id: string; data: BookData } | null>(null);
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([]);
-  // The note being edited (a dialog over the book), and a short message for the status bar.
-  const [noteEditor, setNoteEditor] = useState<{ tocId: string; label: string } | null>(null);
+  // A short message for the status bar.
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -326,7 +324,16 @@ export function Reader({ file, onClose }: Props) {
       flash('No contents entry here, so there is nowhere to attach a note.');
       return;
     }
-    setNoteEditor((open) => open ?? { tocId: currentId, label: section ?? '' });
+    void window.ebr
+      .openNoteWindow({
+        tocId: currentId,
+        label: section ?? '',
+        text: getNote(notes, currentId)?.text ?? '',
+        bookTitle,
+      })
+      .then((result) => {
+        if (!result.ok) flash(result.message);
+      });
   }
 
   function handleMenuCommand(command: MenuCommand): void {
@@ -373,6 +380,23 @@ export function Reader({ file, onClose }: Props) {
     [],
   );
 
+  // Edits made in the note window arrive here and are stored like any note.
+  const noteChangedRef = useRef<(change: { tocId: string; text: string }) => void>(() => undefined);
+  useEffect(() => {
+    noteChangedRef.current = (change) => {
+      const label = findTocItem(toc, change.tocId)?.label.trim() ?? '';
+      const problem = saveNote(change.tocId, label, change.text);
+      if (problem !== null) flash(problem);
+    };
+  });
+  useEffect(
+    () =>
+      window.ebr.onNoteChanged((change) => {
+        noteChangedRef.current(change);
+      }),
+    [],
+  );
+
   // Keep the native Bookmarks and Notes menus in step with this book.
   useEffect(() => {
     window.ebr.setMenuState({
@@ -386,6 +410,7 @@ export function Reader({ file, onClose }: Props) {
   useEffect(
     () => () => {
       window.ebr.setMenuState(emptyMenuState());
+      window.ebr.closeNoteWindow();
       clearTimeout(noticeTimer.current);
     },
     [],
@@ -483,21 +508,6 @@ export function Reader({ file, onClose }: Props) {
           onHit={showHit}
           onClose={() => {
             setSearchOpen(false);
-          }}
-        />
-      )}
-
-      {noteEditor !== null && (
-        <NoteDialog
-          key={noteEditor.tocId}
-          label={noteEditor.label}
-          initialText={getNote(notes, noteEditor.tocId)?.text ?? ''}
-          onSave={(text) => {
-            const problem = saveNote(noteEditor.tocId, noteEditor.label, text);
-            if (problem !== null) flash(problem);
-          }}
-          onClose={() => {
-            setNoteEditor(null);
           }}
         />
       )}

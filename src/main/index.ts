@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
 import { registerBookHandlers } from './ipc/books';
 import { registerMenu } from './ipc/menu';
+import { registerNoteWindows } from './ipc/notes';
 import { registerStorageHandlers } from './ipc/storage';
 import { whenWritesSettled } from './services/json-store';
 import { createStorage } from './services/storage';
@@ -19,6 +20,7 @@ void app.whenReady().then(() => {
   registerBookHandlers({ devUrl, indexPath });
   registerStorageHandlers({ devUrl, indexPath }, createStorage(app.getPath('userData')));
   registerMenu({ devUrl, indexPath });
+  registerNoteWindows({ devUrl, indexPath });
   createMainWindow(devUrl, indexPath);
 
   app.on('activate', () => {

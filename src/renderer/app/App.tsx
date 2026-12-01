@@ -1,8 +1,15 @@
 import { useState, type DragEvent } from 'react';
+import { NoteWindow } from '@renderer/features/notes/NoteWindow';
 import { Reader } from '@renderer/features/reader/Reader';
 import { openDropped, openWithDialog, type OpenOutcome } from './open-book';
 
 export function App() {
+  // The note editor window loads this same page with #note.
+  if (window.location.hash === '#note') return <NoteWindow />;
+  return <MainApp />;
+}
+
+function MainApp() {
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);

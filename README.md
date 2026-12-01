@@ -19,7 +19,7 @@ Windows desktop e-book reader (EPUB, FB2, PDF) built with Electron, TypeScript a
 - Bookmarks (menu bar): **Bookmarks → Add Bookmark Here** (Ctrl+D) saves your position (named after
   the section and progress). Pick a bookmark in the same menu to jump to it (Back returns you);
   **Delete Bookmark** removes one. They are stored with the book's other data.
-- Notes (menu bar): **Notes → Edit Note for This Section…** (Ctrl+Shift+N) opens an editor that saves
+- Notes (menu bar): **Notes → Edit Note for This Section…** (Ctrl+Shift+N) opens an editor in its own window that saves
   by itself. One note per contents entry; entries with a note get a ✎ in the contents. The Notes
   menu also lists, jumps to and deletes notes, and exports them as Markdown (copy, or save a
   `.md` file).
