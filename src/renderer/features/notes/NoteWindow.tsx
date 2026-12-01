@@ -15,13 +15,13 @@ export function NoteWindow() {
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
-    let cancelled = false;
+    const lifecycle = { cancelled: false };
     void (async () => {
       const [result, settings] = await Promise.all([
         window.ebr.getNoteWindowInit(),
         loadSettings(),
       ]);
-      if (cancelled) return;
+      if (lifecycle.cancelled) return;
       if (!result.ok) {
         setState({ kind: 'error' });
         return;
@@ -30,7 +30,7 @@ export function NoteWindow() {
       setState({ kind: 'ready', init: result.data, theme: resolveAppearance(settings).theme });
     })();
     return () => {
-      cancelled = true;
+      lifecycle.cancelled = true;
     };
   }, []);
 

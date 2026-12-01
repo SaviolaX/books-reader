@@ -16,7 +16,7 @@ interface Session {
   /** The reader that asked for the editor; edits go back to it. */
   owner: WebContents;
   init: NoteWindowInit;
-  win: BrowserWindow;
+  contents: WebContents;
 }
 
 /** Thin handlers: check the sender, validate, and pass text between reader and note window. */
@@ -31,26 +31,29 @@ export function registerNoteWindows(trusted: TrustedRenderer): void {
       return fail('INVALID_REQUEST', 'Request rejected.');
     }
     const init = parseNoteWindowInit(raw);
-    const ownerWin = BrowserWindow.fromWebContents(event.sender);
-    if (init === null || ownerWin === null) return fail('INVALID_REQUEST', 'Invalid request.');
+    if (init === null || BrowserWindow.fromWebContents(event.sender) === null) {
+      return fail('INVALID_REQUEST', 'Invalid request.');
+    }
 
     const ownerId = event.sender.id;
     const existingId = byOwner.get(ownerId);
     const existing = existingId === undefined ? undefined : sessions.get(existingId);
-    if (existing && !existing.win.isDestroyed()) {
+    const existingWindow =
+      existing === undefined ? null : BrowserWindow.fromWebContents(existing.contents);
+    if (existing !== undefined && existingWindow !== null && !existingWindow.isDestroyed()) {
       if (existing.init.tocId === init.tocId) {
-        existing.win.focus();
+        existingWindow.focus();
         return ok(null);
       }
       // Closing makes the old editor send its last text first.
-      existing.win.close();
+      existingWindow.close();
     }
 
-    const win = createNoteWindow(ownerWin, trusted.devUrl, trusted.indexPath);
-    const id = win.webContents.id;
-    sessions.set(id, { owner: event.sender, init, win });
+    const contents = createNoteWindow(event.sender, trusted.devUrl, trusted.indexPath);
+    const id = contents.id;
+    sessions.set(id, { owner: event.sender, init, contents });
     byOwner.set(ownerId, id);
-    win.on('closed', () => {
+    contents.once('destroyed', () => {
       sessions.delete(id);
       if (byOwner.get(ownerId) === id) byOwner.delete(ownerId);
     });
@@ -79,6 +82,7 @@ export function registerNoteWindows(trusted: TrustedRenderer): void {
     if (!senderIsTrusted(event, trusted)) return;
     const id = byOwner.get(event.sender.id);
     const session = id === undefined ? undefined : sessions.get(id);
-    if (session && !session.win.isDestroyed()) session.win.close();
+    const win = session === undefined ? null : BrowserWindow.fromWebContents(session.contents);
+    if (win !== null && !win.isDestroyed()) win.close();
   });
 }

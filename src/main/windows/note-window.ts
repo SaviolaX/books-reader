@@ -1,19 +1,22 @@
 import { join } from 'node:path';
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, type WebContents } from 'electron';
 import { NOTE_WINDOW_HASH } from '@shared/pure/note-window';
 
 /** The note editor: the normal renderer page with `#note`, a child of the reader window. */
 export function createNoteWindow(
-  owner: BrowserWindow,
+  owner: WebContents,
   devUrl: string | undefined,
   indexPath: string,
-): BrowserWindow {
+): WebContents {
+  const parent = BrowserWindow.fromWebContents(owner);
+  if (parent === null) throw new Error('The reader window has already closed.');
+
   const win = new BrowserWindow({
     width: 560,
     height: 520,
     minWidth: 320,
     minHeight: 240,
-    parent: owner,
+    parent,
     show: false,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -38,5 +41,5 @@ export function createNoteWindow(
   } else {
     void win.loadFile(indexPath, { hash: NOTE_WINDOW_HASH });
   }
-  return win;
+  return win.webContents;
 }
